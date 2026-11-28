@@ -3,6 +3,7 @@ import { version as appVersion } from '../../../package.json'
 import { Icon } from '../components/Icon'
 import { clearCache, Confirm, ErrorNote, useAction, useLoad } from '../components/controls'
 import { api } from '../lib/client'
+import { DESIGNS, readDesign, saveDesign, type Design } from '../lib/design'
 import { localToday, plural, shortDate } from '../lib/format'
 import type { Navigate } from '../navigation'
 
@@ -38,6 +39,11 @@ export function MoreScreen({ version, navigate, onChanged }: { version: number; 
   const [restoreFile, setRestoreFile] = useState<{ name: string; bytes: Uint8Array } | null>(null)
   const [pending, setPending] = useState<File | null>(null)
   const picker = useRef<HTMLInputElement>(null)
+  const [design, setDesign] = useState<Design>(readDesign)
+  const choose = (next: Design) => {
+    saveDesign(next)
+    setDesign(next)
+  }
 
   const deliver = async (file: File) => {
     const result = await saveFile(file)
@@ -140,6 +146,19 @@ export function MoreScreen({ version, navigate, onChanged }: { version: number; 
         )}
         {message && <p className="muted small">{message}</p>}
         <ErrorNote error={backup.error} />
+      </section>
+
+      <section className="card">
+        <h2 className="label">Design</h2>
+        <div className="design-choice" role="radiogroup" aria-label="Design">
+          {DESIGNS.map((d) => (
+            <button key={d.id} type="button" role="radio" aria-checked={design === d.id} className={design === d.id ? 'on' : ''} onClick={() => choose(d.id)}>
+              <span className={`design-swatch ${d.id}`} aria-hidden="true" />
+              <span className="list-name">{d.name}</span>
+              <span className="muted small">{d.hint}</span>
+            </button>
+          ))}
+        </div>
       </section>
 
       <section className="card list">

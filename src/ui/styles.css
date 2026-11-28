@@ -450,8 +450,7 @@ p {
 .list-name {
   font-size: 16px;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .archived {
@@ -893,16 +892,15 @@ p {
   /* Targets start on one left edge, like a table column (W28). */
   display: grid;
   grid-template-columns: minmax(0, 1fr) 7.5rem;
-  align-items: center;
+  /* A long name wraps (W34); the target stays level with its first line. */
+  align-items: baseline;
   gap: 12px;
 }
 
 .item-name {
   font-size: 15px;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .item-target {

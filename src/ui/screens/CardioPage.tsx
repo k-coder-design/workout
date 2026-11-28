@@ -22,15 +22,18 @@ function lastMachine(): CardioMachine {
  */
 export function CardioPage({ onBack, onSaved }: { onBack: () => void; onSaved: () => void }) {
   const [machine, setMachine] = useState<CardioMachine>(lastMachine)
-  const { data: last } = useLoad(() => api('cardio.last', machine), [machine])
+  // Each load says which machine it is for: two machines with no sessions both load null, and the form must still
+  // start again for the new one.
+  const { data: loaded } = useLoad(() => api('cardio.last', machine).then((last) => ({ machine, last })), [machine])
+  const last = loaded?.machine === machine ? loaded.last : undefined
   const [draft, setDraft] = useState<CardioDraft | null>(null)
   const [comment, setComment] = useState('')
   const save = useAction()
 
   // A new machine starts a new entry from its own last time.
   useEffect(() => {
-    if (last !== undefined) setDraft(cardioDraft(null, last))
-  }, [last])
+    if (loaded) setDraft(cardioDraft(null, loaded.last))
+  }, [loaded])
 
   const pick = (next: CardioMachine | null) => {
     if (!next || next === machine) return
@@ -60,7 +63,7 @@ export function CardioPage({ onBack, onSaved }: { onBack: () => void; onSaved: (
           <span className="label">{last ? `Last time · ${shortDate(last.date)}` : 'Last time'}</span>
           <span className={last ? '' : 'muted'}>{last ? cardioLine(last.details) : 'No sessions yet'}</span>
         </div>
-        {draft && <CardioFields machine={machine} draft={draft} last={last ?? null} onChange={setDraft} />}
+        {draft && last !== undefined && <CardioFields machine={machine} draft={draft} last={last ?? null} onChange={setDraft} />}
         <Field label="Comment">
           <input value={comment} onChange={(event) => setComment(event.target.value)} maxLength={1000} placeholder="Optional" enterKeyHint="done" />
         </Field>

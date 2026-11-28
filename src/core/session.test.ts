@@ -5,6 +5,7 @@ import { loadSqlite, memoryNote, memorySlots, testContext } from './testing'
 import { decodeSave, encodeSave, MissingDataError, StorageError } from './storage/saves'
 
 const TODAY = '2026-11-28'
+const PRESS = { name: 'Bench press', kind: 'weight' as const, cardioMachine: null, muscleGroup: 'chest' as const, description: null, links: [] }
 
 async function start(slots = memorySlots(), note = memoryNote()) {
   const sqlite3 = await loadSqlite()
@@ -17,7 +18,7 @@ describe('session and saves', () => {
     const note = memoryNote()
     const session = await start(slots, note)
     expect(session.handlers()['app.status']()).toEqual({ schemaVersion: SCHEMA_VERSION, saveNumber: 1 })
-    expect(session.handlers()['settings.get']()).toEqual({ theme: 'system', firstOpenedOn: TODAY })
+    expect(session.handlers()['settings.get']()).toEqual({ firstOpenedOn: TODAY })
     expect(slots.data[0]).not.toBeNull()
     expect(note.value).toBe(true)
   })
@@ -26,12 +27,12 @@ describe('session and saves', () => {
     const slots = memorySlots()
     const note = memoryNote()
     const first = await start(slots, note)
-    first.handlers()['settings.setTheme']('dark')
+    first.handlers()['exercises.create'](PRESS)
     await first.persist()
     expect(slots.data[1]).not.toBeNull()
 
     const again = await start(slots, note)
-    expect(again.handlers()['settings.get']().theme).toBe('dark')
+    expect(again.handlers()['exercises.list']().map((e) => e.name)).toEqual(['Bench press'])
     expect(again.handlers()['app.status']().saveNumber).toBe(2)
   })
 
@@ -39,13 +40,13 @@ describe('session and saves', () => {
     const slots = memorySlots()
     const note = memoryNote()
     const first = await start(slots, note)
-    first.handlers()['settings.setTheme']('light')
+    first.handlers()['exercises.create'](PRESS)
     await first.persist()
     // Cut the newer save (slot 1) short, as if the phone died mid-write.
     slots.data[1] = slots.data[1]!.subarray(0, 60)
 
     const again = await start(slots, note)
-    expect(again.handlers()['settings.get']().theme).toBe('system')
+    expect(again.handlers()['exercises.list']()).toEqual([])
     expect(again.handlers()['app.status']().saveNumber).toBe(1)
   })
 

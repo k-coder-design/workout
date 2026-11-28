@@ -1,6 +1,6 @@
 # Data model
 
-**Status: approved 28.11.2026 (phase 0).** The tables below are built in phase 2 (library and plans), phase 3 (workouts), phase 4 (cardio) and phase 7 (body). Until then the database has only `settings`.
+**Status: approved 28.11.2026 (phase 0).** The tables below are built in phase 2 (library and plans — built, migration 2), phase 3 (workouts), phase 4 (cardio) and phase 7 (body).
 
 Storage (W5): one SQLite database, kept in memory in a Web Worker and written after every change to one of two save files on the phone in turn (`src/core/storage/saves.ts`). Not encrypted (W3).
 
@@ -107,7 +107,9 @@ No photos or videos (W10).
 
 **Changing a plan never changes past workouts** (W4): a workout copies what was planned when it starts (`planned_*` columns below), so editing, reordering or deleting plan items affects only future workouts.
 
-**Next day** (W4): the active plan's day after the day of its latest workout, by `position`, wrapping from the last to the first. With no workout from this plan yet, day #1. You can always pick another day or start an empty workout.
+**Next day** (W4): the active plan's day after the day of its latest workout, by `position`, wrapping from the last to the first. With no workout from this plan yet, day #1. You can always pick another day or start an empty workout. Until workouts exist (phase 3) it is always day #1.
+
+Rules the domain layer enforces (W22): library names are unique among non-archived exercises by `search_key`; an exercise referenced by `plan_items` can be archived but not deleted; an archived exercise cannot be added to a plan; deleting the active plan activates the oldest remaining one.
 
 ## Workouts (phase 3)
 

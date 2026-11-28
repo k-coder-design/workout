@@ -1,78 +1,116 @@
-import { useEffect, useState } from 'react'
-import type { AppStatus, Settings, Theme } from '../shared/types'
+import { useCallback, useEffect, useState } from 'react'
+import { rememberTab, tabAfterUpdate } from '../offline'
+import { Icon, type IconName } from './components/Icon'
+import { errorText } from './components/controls'
 import { api, ApiError } from './lib/client'
+import type { Overlay, PlanSection, Tab } from './navigation'
+import { DaySheet } from './screens/DaySheet'
+import { ExerciseForm } from './screens/ExerciseForm'
+import { ExercisePage } from './screens/ExercisePage'
+import { ItemSheet } from './screens/ItemSheet'
+import { MoreScreen } from './screens/MoreScreen'
+import { PickExercise } from './screens/PickExercise'
+import { PlanScreen } from './screens/PlanScreen'
+import { PlanSheet } from './screens/PlanSheet'
+import { SoonScreen } from './screens/SoonScreen'
+import { TodayScreen } from './screens/TodayScreen'
 
-/**
- * Phase 0 placeholder: proves the stack works on the phone — the database opens in the Worker,
- * a change is saved and survives a reload. The real screens arrive after the design (phase 1).
- */
+const TABS: ReadonlyArray<{ tab: Tab; label: string; icon: IconName }> = [
+  { tab: 'today', label: 'Today', icon: 'today' },
+  { tab: 'plan', label: 'Plan', icon: 'plan' },
+  { tab: 'calendar', label: 'Calendar', icon: 'calendar' },
+  { tab: 'progress', label: 'Progress', icon: 'progress' },
+  { tab: 'more', label: 'More', icon: 'more' }
+]
+
+/** The app shell: the tab bar, the screen of the chosen tab, and pages and sheets opened over it. */
 export function App() {
-  const [status, setStatus] = useState<AppStatus | null>(null)
-  const [settings, setSettings] = useState<Settings | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
+  const [startError, setStartError] = useState<{ missing: boolean; message: string } | null>(null)
+  const [ready, setReady] = useState(false)
   useEffect(() => {
-    Promise.all([api('app.status'), api('settings.get')])
-      .then(([s, st]) => {
-        setStatus(s)
-        setSettings(st)
-      })
-      .catch((e: unknown) => setError(e instanceof ApiError ? e.message : String(e)))
+    api('app.status').then(
+      () => setReady(true),
+      (reason: unknown) => setStartError({ missing: reason instanceof ApiError && reason.error.code === 'MISSING', message: errorText(reason) })
+    )
   }, [])
 
-  useEffect(() => {
-    if (settings) document.documentElement.dataset.theme = settings.theme
-  }, [settings])
+  const [tab, setTab] = useState<Tab>(() => {
+    const resumed = tabAfterUpdate()
+    return TABS.some((t) => t.tab === resumed) ? (resumed as Tab) : 'today'
+  })
+  useEffect(() => rememberTab(tab), [tab])
+  const [planSection, setPlanSection] = useState<PlanSection>('plan')
+  const [stack, setStack] = useState<Overlay[]>([])
+  // Bumped after every change, so open screens reload their data.
+  const [version, setVersion] = useState(0)
 
-  const chooseTheme = async (theme: Theme) => {
-    try {
-      setSettings(await api('settings.setTheme', theme))
-      setStatus(await api('app.status'))
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : String(e))
-    }
+  const changed = useCallback(() => setVersion((v) => v + 1), [])
+  const push = useCallback((overlay: Overlay) => setStack((s) => [...s, overlay]), [])
+  const pop = useCallback(() => setStack((s) => s.slice(0, -1)), [])
+  const openTab = useCallback((next: Tab, section?: PlanSection) => {
+    setTab(next)
+    if (section) setPlanSection(section)
+    setStack([])
+  }, [])
+
+  if (startError) {
+    return (
+      <main className="fatal">
+        <h1>{startError.missing ? 'Your workouts are missing' : 'Workout could not open'}</h1>
+        <p>{startError.message}</p>
+      </main>
+    )
   }
+  if (!ready) return <main className="app loading" aria-busy="true" />
 
   return (
-    <main className="screen">
-      <header>
-        <h1>Workout tracker</h1>
-        <p className="muted">Phase 0 — setup. The real screens come after the design.</p>
-      </header>
-
-      {error && (
-        <section className="card error" role="alert">
-          {error}
-        </section>
-      )}
-
-      {status && settings && (
-        <>
-          <section className="card">
-            <h2>Storage</h2>
-            <dl>
-              <dt>Database</dt>
-              <dd>Open · schema {status.schemaVersion}</dd>
-              <dt>Saved</dt>
-              <dd data-testid="save-number">{status.saveNumber === 1 ? '1 time' : `${status.saveNumber} times`}</dd>
-              <dt>First opened</dt>
-              <dd>{settings.firstOpenedOn ?? '—'}</dd>
-            </dl>
-          </section>
-
-          <section className="card">
-            <h2>Appearance</h2>
-            <div className="segments" role="radiogroup" aria-label="Appearance">
-              {(['system', 'light', 'dark'] as const).map((theme) => (
-                <button key={theme} role="radio" aria-checked={settings.theme === theme} className={settings.theme === theme ? 'on' : ''} onClick={() => void chooseTheme(theme)}>
-                  {theme[0]!.toUpperCase() + theme.slice(1)}
-                </button>
-              ))}
-            </div>
-            <p className="muted small">The choice is saved on the phone — reload to check it stays.</p>
-          </section>
-        </>
-      )}
+    <main className="app">
+      <div className="tab-content">
+        {tab === 'today' && <TodayScreen version={version} openTab={openTab} />}
+        {tab === 'plan' && <PlanScreen version={version} section={planSection} onSection={setPlanSection} navigate={push} onChanged={changed} />}
+        {tab === 'calendar' && <SoonScreen title="Calendar" text="A month of workouts and cardio, with a streak and workouts per week, arrives once workouts can be logged." />}
+        {tab === 'progress' && <SoonScreen title="Progress" text="Top weight, estimated one-rep max, volume and records for each exercise appear after your first logged workouts." />}
+        {tab === 'more' && <MoreScreen version={version} openTab={openTab} />}
+      </div>
+      <nav className="tab-bar" aria-label="Main">
+        {TABS.map((t) => (
+          <button key={t.tab} type="button" className={tab === t.tab ? 'on' : ''} aria-current={tab === t.tab ? 'page' : undefined} onClick={() => openTab(t.tab)}>
+            <Icon name={t.icon} size={24} />
+            <span>{t.label}</span>
+          </button>
+        ))}
+      </nav>
+      {stack.map((overlay, i) => (
+        <OverlayView key={i} overlay={overlay} version={version} push={push} pop={pop} changed={changed} />
+      ))}
     </main>
   )
+}
+
+function OverlayView({ overlay, version, push, pop, changed }: { overlay: Overlay; version: number; push: (o: Overlay) => void; pop: () => void; changed: () => void }) {
+  switch (overlay.type) {
+    case 'exercise':
+      return <ExercisePage id={overlay.id} back={overlay.back} version={version} navigate={push} onBack={pop} onChanged={changed} />
+    case 'exerciseForm':
+      return (
+        <ExerciseForm
+          id={overlay.id}
+          initialName={overlay.name}
+          onClose={pop}
+          onSaved={(exercise) => {
+            changed()
+            pop()
+            overlay.onSaved?.(exercise)
+          }}
+        />
+      )
+    case 'pickExercise':
+      return <PickExercise dayId={overlay.dayId} dayName={overlay.dayName} navigate={push} onClose={pop} onChanged={changed} />
+    case 'item':
+      return <ItemSheet planId={overlay.planId} itemId={overlay.itemId} navigate={push} onClose={pop} onChanged={changed} />
+    case 'day':
+      return <DaySheet planId={overlay.planId} dayId={overlay.dayId} onClose={pop} onChanged={changed} />
+    case 'plan':
+      return <PlanSheet planId={overlay.planId} onClose={pop} onChanged={changed} />
+  }
 }

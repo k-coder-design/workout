@@ -1,24 +1,12 @@
-import type { Settings, Theme } from '../../shared/types'
+import type { Settings } from '../../shared/types'
 import type { Context } from './context'
-import { DomainError } from './errors'
 
-const THEMES: readonly Theme[] = ['system', 'light', 'dark']
-
+/** App settings. No theme: the app is dark only (W19); a `theme` row from phase 0 is ignored. */
 export class SettingsService {
   constructor(private readonly ctx: Context) {}
 
   get(): Settings {
-    const theme = this.read('theme')
-    return {
-      theme: THEMES.includes(theme as Theme) ? (theme as Theme) : 'system',
-      firstOpenedOn: this.read('first_opened_on')
-    }
-  }
-
-  setTheme(theme: Theme): Settings {
-    if (!THEMES.includes(theme)) throw new DomainError('VALIDATION', 'Unknown appearance')
-    this.write('theme', theme)
-    return this.get()
+    return { firstOpenedOn: this.read('first_opened_on') }
   }
 
   /** Called once when a new, empty database is created. */

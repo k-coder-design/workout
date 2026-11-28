@@ -1,0 +1,251 @@
+# Data model
+
+**Status: approved 28.11.2026 (phase 0).** The tables below are built in phase 2 (library and plans), phase 3 (workouts), phase 4 (cardio) and phase 7 (body). Until then the database has only `settings`.
+
+Storage (W5): one SQLite database, kept in memory in a Web Worker and written after every change to one of two save files on the phone in turn (`src/core/storage/saves.ts`). Not encrypted (W3).
+
+## Conventions
+
+- Ids are random UUIDs (`TEXT`).
+- **Dates** of workouts and measurements are local calendar dates `YYYY-MM-DD` — "the day I trained", not a moment. **Moments** (`created_at`, `started_at`…) are ISO 8601 UTC.
+- **Units**: weight in kilograms (`REAL`, steps of 0.25 allowed), distance in metres (`INTEGER`), time in seconds (`INTEGER`), speed in km/h, measurements in centimetres. The screens show kg, km, min:sec and cm.
+- Booleans are `INTEGER` 0/1. Text fields are trimmed; empty text is stored as `NULL`.
+- Lists keep their order in a `position` column (0, 1, 2…).
+
+## Overview
+
+```
+exercises ──< exercise_links
+    │
+    ├──< plan_items >── plan_days >── plans
+    │
+    ├──< workout_exercises >── workouts
+    │         │
+    │         ├──< sets
+    │         └──1 cardio_details
+    │
+    └──< next_notes
+
+measurement_types ──< measurements
+settings
+```
+
+## Exercise library (phase 2)
+
+### `exercises`
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | TEXT PK | |
+| name | TEXT NOT NULL | One name in any language (W11): "Тяга верхнего блока", "Face pull", "Box". |
+| search_key | TEXT NOT NULL | The name lowercased, `ё` → `е`, extra spaces removed — searching works the same for Russian and English. Filled by the domain layer. |
+| kind | TEXT NOT NULL | How sets are logged — see below. |
+| cardio_machine | TEXT | Cardio only: `treadmill`, `bike`, `elliptical`, `stairs`. |
+| muscle_group | TEXT | Optional: `back`, `chest`, `shoulders`, `arms`, `legs`, `glutes`, `core`, `full_body`, `cardio`. Used for filters and the calendar colour. |
+| description | TEXT | Technique notes, free text ("Pull to the chin, elbows always point down…"). Web addresses in it become tappable. |
+| archived | INTEGER NOT NULL DEFAULT 0 | Hidden from the library and pickers; history keeps it. |
+| created_at, updated_at | TEXT NOT NULL | |
+
+**Kinds** (`kind`):
+
+| Kind | A set is | Example from your notes |
+| --- | --- | --- |
+| `weight` | weight (total kg) × reps | Upper block thrust @30kg ?,10,7 |
+| `plates` | weight per side × 2 × reps; stored as the **total**, shown as "10 × 2 = 20 kg"; the bar is not counted (W9) | Squats in Smith @20kg (10x2) |
+| `bodyweight` | reps, with optional added weight | — |
+| `timed` | duration, with optional weight | a plank |
+| `cardio` | one `cardio_details` row instead of sets (phase 4) | treadmill, bike, elliptical, stairs |
+
+### `exercise_links`
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | TEXT PK | |
+| exercise_id | TEXT NOT NULL → exercises ON DELETE CASCADE | |
+| url | TEXT NOT NULL | `https://…` only. Opens outside the app. |
+| title | TEXT | Optional label; otherwise the site name is shown. |
+| position | INTEGER NOT NULL | |
+
+No photos or videos (W10).
+
+## Plans (phase 2)
+
+### `plans`
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | TEXT PK | |
+| name | TEXT NOT NULL | "Gym — winter 2026" |
+| is_active | INTEGER NOT NULL DEFAULT 0 | At most one active plan (a partial unique index). Today suggests its next day. |
+| note | TEXT | |
+| archived | INTEGER NOT NULL DEFAULT 0 | |
+| created_at, updated_at | TEXT NOT NULL | |
+
+### `plan_days`
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | TEXT PK | |
+| plan_id | TEXT NOT NULL → plans ON DELETE CASCADE | |
+| position | INTEGER NOT NULL | The order of rotation: #1, #2, … |
+| name | TEXT NOT NULL | "TOP + BODY", "BOTTOM + BUTTOCKS + BODY" |
+| note | TEXT | |
+
+### `plan_items`
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | TEXT PK | |
+| plan_day_id | TEXT NOT NULL → plan_days ON DELETE CASCADE | |
+| exercise_id | TEXT NOT NULL → exercises | |
+| position | INTEGER NOT NULL | |
+| target_sets | INTEGER | Optional (W4): many exercises have no target. |
+| target_reps_min, target_reps_max | INTEGER | "8–10"; equal for an exact number; both NULL for none. |
+| target_weight_kg | REAL | Total weight, e.g. 30. NULL — use last time's weight. |
+| target_duration_s | INTEGER | Timed exercises and cardio. |
+| note | TEXT | A cue for this plan only, shown while logging. |
+
+**Changing a plan never changes past workouts** (W4): a workout copies what was planned when it starts (`planned_*` columns below), so editing, reordering or deleting plan items affects only future workouts.
+
+**Next day** (W4): the active plan's day after the day of its latest workout, by `position`, wrapping from the last to the first. With no workout from this plan yet, day #1. You can always pick another day or start an empty workout.
+
+## Workouts (phase 3)
+
+### `workouts`
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | TEXT PK | |
+| date | TEXT NOT NULL | Local date; editable (logging a past day). |
+| plan_day_id | TEXT → plan_days ON DELETE SET NULL | NULL for a spontaneous workout. |
+| title | TEXT NOT NULL | Copied from the plan day ("#1 TOP + BODY") or typed ("Cardio", "Hotel gym"). Kept even if the plan is deleted. |
+| status | TEXT NOT NULL | `in_progress` or `done`. One workout in progress at a time. |
+| started_at, finished_at | TEXT | Moments; `finished_at` NULL while in progress. Duration = the difference. |
+| comment | TEXT | Comment on the whole workout. |
+| created_at, updated_at | TEXT NOT NULL | |
+
+### `workout_exercises`
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | TEXT PK | |
+| workout_id | TEXT NOT NULL → workouts ON DELETE CASCADE | |
+| exercise_id | TEXT NOT NULL → exercises | |
+| position | INTEGER NOT NULL | |
+| plan_item_id | TEXT → plan_items ON DELETE SET NULL | Where it came from; NULL if added during the workout. |
+| status | TEXT NOT NULL | `pending`, `done`, `skipped` (your unchecked "Shin flexion"). |
+| substitute_for | TEXT → workout_exercises ON DELETE SET NULL | A swap: this exercise replaced or continued another one ("With free standing weight @20kg (+5)" after "Breeding"). |
+| planned_sets, planned_reps_min, planned_reps_max, planned_weight_kg, planned_duration_s | | Snapshot of the plan item at the start. |
+| comment | TEXT | Comment on this exercise in this workout. |
+
+### `sets`
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | TEXT PK | |
+| workout_exercise_id | TEXT NOT NULL → workout_exercises ON DELETE CASCADE | |
+| position | INTEGER NOT NULL | |
+| weight_kg | REAL | Total weight. For `plates` the screen asks per side and stores × 2. For `bodyweight` — added weight or NULL. A new set copies the previous set's weight (W8). |
+| reps | INTEGER | NULL when not counted. |
+| counted | INTEGER NOT NULL DEFAULT 1 | 0 — **done but not counted** (your `?` and "without counting", W12); then `reps` is NULL. |
+| duration_s | INTEGER | Timed exercises. |
+| comment | TEXT | Comment on this set. |
+| created_at | TEXT NOT NULL | |
+
+Pre-filling (W8): starting an exercise fills the sets from the last time it was done — same number of sets, same weights, reps shown as hints, not values.
+
+### `next_notes`
+
+"Next time, reduce it to 7.5 × 2" — a note that appears the next time this exercise is logged.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | TEXT PK | |
+| exercise_id | TEXT NOT NULL → exercises ON DELETE CASCADE | |
+| text | TEXT NOT NULL | |
+| from_workout_id | TEXT → workouts ON DELETE SET NULL | Where it was written. |
+| created_at | TEXT NOT NULL | |
+| done_at | TEXT | Set when you tick it off; it then stays in the history of that exercise. |
+
+## Cardio (phase 4)
+
+A cardio session is a `workout_exercises` row of a `cardio` exercise — inside a strength workout, or as the only item of a workout titled "Cardio". So the calendar and history treat it like any workout.
+
+### `cardio_details`
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| workout_exercise_id | TEXT PK → workout_exercises ON DELETE CASCADE | |
+| duration_s | INTEGER | All machines. |
+| distance_m | INTEGER | Treadmill, bike, elliptical. |
+| avg_speed_kmh | REAL | Treadmill; computed from distance and time when both are given. |
+| incline_pct | REAL | Treadmill. |
+| level | INTEGER | Bike, elliptical, stairs (resistance or speed level). |
+| floors | INTEGER | Stairs. |
+| steps | INTEGER | Stairs. |
+| avg_heart_rate | INTEGER | Optional, from the machine or a watch. |
+| calories | INTEGER | Optional, as shown by the machine. |
+
+## Body (phase 7)
+
+### `measurement_types`
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | TEXT PK | |
+| name | TEXT NOT NULL | Seeded: Body weight (kg), Waist, Hips, Chest, Thigh, Arm (cm). You can add, rename, reorder and hide. |
+| unit | TEXT NOT NULL | `kg` or `cm`. |
+| position | INTEGER NOT NULL | |
+| archived | INTEGER NOT NULL DEFAULT 0 | |
+
+### `measurements`
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | TEXT PK | |
+| type_id | TEXT NOT NULL → measurement_types ON DELETE CASCADE | |
+| date | TEXT NOT NULL | Local date; one value per type per day (a unique index; a second entry replaces it). |
+| value | REAL NOT NULL | |
+| note | TEXT | |
+
+## Settings
+
+`settings(key TEXT PK, value TEXT)`: `theme` (system / light / dark), `first_opened_on`; later the backup date and reminder.
+
+## Analytics (phase 6) — computed, never stored
+
+Only **counted** sets with reps take part in the numbers; uncounted sets add to the set count only.
+
+| Measure | How |
+| --- | --- |
+| Top weight | Heaviest `weight_kg` of a counted set in the workout. |
+| Estimated 1-rep max | Epley: weight × (1 + reps / 30), from sets of 1–12 reps; the best set of the workout. |
+| Volume | Σ weight × reps over counted sets. |
+| Best set at a weight | Most reps at a given weight — for "same weight, more reps" progress. |
+| Bodyweight / timed | Most reps / longest time per workout. |
+| Personal records | A new top weight, 1-rep max, or reps at a weight — marked in history and on the chart. |
+| Plan vs actual | Planned sets × reps × weight (snapshot) next to what was done; skipped exercises counted. |
+| Treadmill | Distance, time, average speed, pace (min/km), incline. |
+| Bike / elliptical | Distance, time, average speed, level. |
+| Stairs | Floors (or steps) per minute, time, level. |
+| Body | Each measurement over time; change over 4 weeks and since the first entry. |
+
+## Your notes in this model
+
+`#1 TOP + BODY` → plan day 1 of the active plan.
+
+| Note line | Stored as |
+| --- | --- |
+| Upper block thrust @30kg ?,10,7 | exercise `weight`; sets: 30 kg not counted · 30 × 10 · 30 × 7 |
+| Pull up to the chin so that the elbows always point down | the exercise's `description` |
+| Squats in Smith — @20kg (10x2) — 5,3 | exercise `plates`; sets 20 × 5 · 20 × 3 (shown as 10 × 2) |
+| Next time, reduce it to 7.5 × 2 | `next_notes` on Squats in Smith |
+| Smith 5x2 | another set of the same exercise at 10 kg (5 × 2) |
+| Shin flexion — unchecked | `workout_exercises.status = skipped` |
+| Breeding @40kg 12, then free weight @20kg (+5) each side | Breeding: 40 × 12; a second exercise with `substitute_for` → Breeding |
+| Flounder in the simulator @20kg without counting | a set of 20 kg, `counted = 0` |
+| Box @20kg 18,13 | exercise "Box" (core); 20 × 18 · 20 × 13 |
+
+## Backups (phase 3)
+
+A backup file is the whole SQLite image with a short header (`.workouts`), saved through the Share sheet. Restore replaces the database after a confirmation. Format details are fixed when phase 3 is built.

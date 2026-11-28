@@ -1,0 +1,11 @@
+{
+  "name": "Workout tracker",
+  "short_name": "Workouts",
+  "description": "A personal workout log.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#141516",
+  "theme_color": "#f2f2f0",
+  "icons": []
+}

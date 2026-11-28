@@ -202,6 +202,21 @@ describe('quick plan building (W23)', () => {
     expect(a['plans.list']()).toHaveLength(1)
   })
 
+  it('an unnamed day takes its new number when days move or one is deleted (W30)', () => {
+    const a = api()
+    a['plans.addDayToActive']({ name: '', note: null })
+    a['plans.addDayToActive']({ name: 'Legs', note: null })
+    let plan = a['plans.addDayToActive']({ name: '', note: null })
+    expect(plan.days.map((d) => d.name)).toEqual(['Day 1', 'Legs', 'Day 3'])
+    plan = a['plans.moveDay'](plan.days[2]!.id, 0)
+    expect(plan.days.map((d) => d.name)).toEqual(['Day 1', 'Day 2', 'Legs'])
+    plan = a['plans.deleteDay'](plan.days[0]!.id)
+    expect(plan.days.map((d) => [d.number, d.name])).toEqual([
+      [1, 'Day 1'],
+      [2, 'Legs']
+    ])
+  })
+
   it('adds an exercise by name: reuses the library one, or creates a weight exercise', () => {
     const a = api()
     const press = a['exercises.create'](exercise('Жим лёжа', { kind: 'plates' }))

@@ -68,6 +68,7 @@ export function TodayScreen({ version, openTab, navigate, onChanged }: { version
                   Next in your plan · Day {next.number} of {plan.days.length}
                 </span>
                 <span className="day-name big">{next.name}</span>
+                {next.note && <span className="day-note clamped">{next.note}</span>}
                 <span className="muted small">
                   {after ? `After it comes ${dayLabel(after)}` : 'The same day again next time'}
                 </span>

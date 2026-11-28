@@ -190,3 +190,50 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
     </label>
   )
 }
+
+export type MenuItem = { label: string; onClick: () => void; danger?: boolean; disabled?: boolean }
+
+/**
+ * A small menu that opens next to the button that was tapped (a day's ⋯ on the Plan tab). Drawn over the whole
+ * page, so a gradient block's dark text colours don't reach it; it opens upwards when there's no room below.
+ */
+export function ContextMenu({ anchor, items, label, onClose }: { anchor: HTMLElement; items: MenuItem[]; label: string; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('resize', onClose)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('resize', onClose)
+    }
+  }, [onClose])
+  const rect = anchor.getBoundingClientRect()
+  const height = items.length * 49
+  const below = rect.bottom + 6 + height < window.innerHeight - 70
+  const style = {
+    right: Math.max(12, window.innerWidth - rect.right),
+    ...(below ? { top: rect.bottom + 6 } : { bottom: window.innerHeight - rect.top + 6 })
+  }
+  return createPortal(
+    <div className="context-backdrop" onClick={onClose}>
+      <div className="menu context-menu" role="menu" aria-label={label} style={style} onClick={(event) => event.stopPropagation()}>
+        {items.map((item) => (
+          <button
+            key={item.label}
+            type="button"
+            role="menuitem"
+            className={item.danger ? 'danger-text' : undefined}
+            disabled={item.disabled}
+            onClick={() => {
+              onClose()
+              item.onClick()
+            }}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+    </div>,
+    document.body
+  )
+}

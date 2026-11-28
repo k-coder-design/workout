@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Plan, PlanDay } from '../../shared/types'
 import { Icon } from '../components/Icon'
-import { ErrorNote, primeCache, useAction, useLoad } from '../components/controls'
+import { Confirm, ContextMenu, ErrorNote, primeCache, useAction, useLoad } from '../components/controls'
 import { api } from '../lib/client'
 import { hasTargets, plural, targetText } from '../lib/format'
 import type { Navigate } from '../navigation'
+import { ReorderDays } from './ReorderDays'
 
 const HINT_KEY = 'workout.planHintHidden'
 const MAX_DAYS = 14
@@ -32,6 +33,7 @@ export function PlanScreen({ version, navigate, onChanged }: { version: number; 
   const [menu, setMenu] = useState(false)
   const [hint, setHint] = useState(() => !hintWasHidden())
   const [focusDay, setFocusDay] = useState<string | null>(null)
+  const [reordering, setReordering] = useState(false)
   const add = useAction()
 
   const addDay = () =>
@@ -61,6 +63,17 @@ export function PlanScreen({ version, navigate, onChanged }: { version: number; 
   if (plan === undefined) return <div className="screen" />
 
   const days = plan?.days ?? []
+  if (plan && reordering && days.length > 1) {
+    return (
+      <div className="screen">
+        <div className="title-block">
+          <h1>Reorder days</h1>
+          <p className="muted small">{plan.name}</p>
+        </div>
+        <ReorderDays plan={plan} onDone={() => setReordering(false)} onChanged={onChanged} />
+      </div>
+    )
+  }
   return (
     <div className="screen">
       <div className="title-row">
@@ -141,7 +154,7 @@ export function PlanScreen({ version, navigate, onChanged }: { version: number; 
 
       {plan &&
         days.map((day) => (
-          <DayCard key={day.id} plan={plan} day={day} autoFocus={day.id === focusDay} navigate={navigate} onChanged={onChanged} />
+          <DayCard key={day.id} plan={plan} day={day} autoFocus={day.id === focusDay} navigate={navigate} onReorder={() => setReordering(true)} onChanged={onChanged} />
         ))}
 
       {days.length > 0 && (
@@ -154,9 +167,26 @@ export function PlanScreen({ version, navigate, onChanged }: { version: number; 
   )
 }
 
-function DayCard({ plan, day, autoFocus, navigate, onChanged }: { plan: Plan; day: PlanDay; autoFocus: boolean; navigate: Navigate; onChanged: () => void }) {
+function DayCard({
+  plan,
+  day,
+  autoFocus,
+  navigate,
+  onReorder,
+  onChanged
+}: {
+  plan: Plan
+  day: PlanDay
+  autoFocus: boolean
+  navigate: Navigate
+  onReorder: () => void
+  onChanged: () => void
+}) {
   const [name, setName] = useState(shownName(day))
+  const [menu, setMenu] = useState<HTMLElement | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const rename = useAction()
+  const remove = useAction()
   useEffect(() => setName(shownName(day)), [day])
 
   const saveName = () => {
@@ -171,10 +201,39 @@ function DayCard({ plan, day, autoFocus, navigate, onChanged }: { plan: Plan; da
           <span className="label">Day {day.number}</span>
           {day.id === plan.nextDayId && plan.days.length > 1 && <span className="badge accent">Next</span>}
         </span>
-        <button type="button" className="icon-button quiet" aria-label={`Day ${day.number} options`} onClick={() => navigate({ type: 'day', planId: plan.id, dayId: day.id })}>
+        <button
+          type="button"
+          className="icon-button quiet"
+          aria-label={`Day ${day.number} options`}
+          aria-haspopup="menu"
+          aria-expanded={menu !== null}
+          onClick={(event) => setMenu(event.currentTarget)}
+        >
           <Icon name="more" size={20} strokeWidth={3} />
         </button>
+        {menu && (
+          <ContextMenu
+            anchor={menu}
+            label={`Day ${day.number} options`}
+            onClose={() => setMenu(null)}
+            items={[
+              { label: 'Edit name and note', onClick: () => navigate({ type: 'day', planId: plan.id, dayId: day.id }) },
+              ...(plan.days.length > 1 ? [{ label: 'Reorder days', onClick: onReorder }] : []),
+              { label: 'Delete day', danger: true, onClick: () => setConfirmDelete(true) }
+            ]}
+          />
+        )}
       </div>
+      {confirmDelete && (
+        <Confirm
+          text={`Delete day ${day.number}${day.items.length > 0 ? ` and its ${plural(day.items.length, 'exercise')}` : ''}? The exercises stay in your library.`}
+          confirm="Delete day"
+          busy={remove.busy}
+          onCancel={() => setConfirmDelete(false)}
+          onConfirm={() => void remove.run(() => api('plans.deleteDay', day.id)).then((ok) => ok && onChanged())}
+        />
+      )}
+      <ErrorNote error={remove.error} />
       <label className="day-name-field">
         <span className="visually-hidden">Name of day {day.number}</span>
         <input
@@ -188,6 +247,11 @@ function DayCard({ plan, day, autoFocus, navigate, onChanged }: { plan: Plan; da
           autoFocus={autoFocus}
         />
       </label>
+      {day.note && (
+        <button type="button" className="day-note" aria-label={`Note: ${day.note}. Edit`} onClick={() => navigate({ type: 'day', planId: plan.id, dayId: day.id })}>
+          {day.note}
+        </button>
+      )}
       <ErrorNote error={rename.error} />
       {day.items.map((item) => (
         <button key={item.id} type="button" className="item-row" onClick={() => navigate({ type: 'item', planId: plan.id, itemId: item.id })}>

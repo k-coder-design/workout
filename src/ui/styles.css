@@ -557,6 +557,122 @@ p {
   border-top: 0;
 }
 
+/* A day's ⋯ menu (W30): drawn over the page, next to the button. */
+.context-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+}
+
+.context-menu {
+  position: fixed;
+  top: auto;
+  width: 230px;
+}
+
+.menu button:disabled {
+  color: var(--faint);
+}
+
+/* ——— Reorder days (W30) ——— */
+
+.reorder-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.reorder-head p {
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+}
+
+.reorder-head .button {
+  flex-shrink: 0;
+  padding: 0 22px;
+}
+
+.reorder {
+  display: flex;
+  flex-direction: column;
+  gap: 8px; /* GAP in ReorderDays.tsx */
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reorder-row {
+  height: 64px; /* ROW in ReorderDays.tsx */
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px 0 6px;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+  position: relative;
+}
+
+.reorder-row.focus {
+  background: var(--grad);
+}
+
+.reorder.dragging .reorder-row {
+  transition: transform 0.18s ease;
+}
+
+.reorder.dragging .reorder-row.lifted {
+  transition: none;
+  z-index: 2;
+  cursor: grabbing;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55);
+  scale: 1.02;
+}
+
+.reorder-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.reorder-grip {
+  width: 36px;
+  display: flex;
+  justify-content: center;
+  color: var(--muted);
+}
+
+.reorder-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.reorder-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.reorder-name .muted {
+  font-weight: 500;
+  font-size: 14px;
+}
+
+.focus .confirm {
+  border-color: rgba(26, 14, 6, 0.45);
+}
+
 .card.start {
   padding: 20px 18px;
   gap: 14px;
@@ -660,6 +776,28 @@ p {
   outline: none;
 }
 
+/* A day's note (W31): a quiet line under the name; on the Plan tab a tap opens Edit. */
+.day-note {
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.day-note.clamped {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
 .day-name-field input:focus {
   border-bottom-color: var(--accent);
 }
@@ -679,7 +817,8 @@ p {
   border-top: 1px solid var(--line);
 }
 
-.card.day > .add-exercise:nth-child(3) {
+.card.day > .day-name-field + .add-exercise,
+.card.day > .day-note + .add-exercise {
   border-top: 0;
   padding-top: 2px;
 }
@@ -1654,4 +1793,8 @@ html[data-design='lines'] .focus .stat b {
   border: 1px solid #303237;
   border-top: 4px solid transparent;
   background: linear-gradient(#1e1f22, #1e1f22) padding-box, var(--grad-line) border-box;
+}
+
+html[data-design='lines'] .focus .confirm {
+  border-color: var(--danger);
 }

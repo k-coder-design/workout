@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Confirm, ErrorNote, Field, Sheet, useAction } from '../components/controls'
+import { ErrorNote, Field, Sheet, useAction } from '../components/controls'
 import { api } from '../lib/client'
-import { plural } from '../lib/format'
 
-/** A day's name, note and place in the rotation, or deleting it (from the day's ⋯ on the Plan tab). */
+/** A day's name and note (the day's ⋯ → Edit on the Plan tab); reordering and deleting are in that menu (W30). */
 export function DaySheet({ planId, dayId, onClose, onChanged }: { planId: string; dayId: string | null; onClose: () => void; onChanged: () => void }) {
   const [name, setName] = useState('')
   const [note, setNote] = useState('')
-  const [info, setInfo] = useState<{ number: number; items: number; days: number } | null>(null)
-  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [info, setInfo] = useState<{ number: number } | null>(null)
   const save = useAction()
 
   useEffect(() => {
@@ -17,9 +15,9 @@ export function DaySheet({ planId, dayId, onClose, onChanged }: { planId: string
       if (day) {
         setName(day.name)
         setNote(day.note ?? '')
-        setInfo({ number: day.number, items: day.items.length, days: plan.days.length })
+        setInfo({ number: day.number })
       } else {
-        setInfo({ number: plan.days.length + 1, items: 0, days: plan.days.length + 1 })
+        setInfo({ number: plan.days.length + 1 })
       }
     })
   }, [planId, dayId])
@@ -47,30 +45,6 @@ export function DaySheet({ planId, dayId, onClose, onChanged }: { planId: string
           <textarea value={note} onChange={(event) => setNote(event.target.value)} rows={2} maxLength={2000} placeholder="Optional" />
         </Field>
         <ErrorNote error={save.error} />
-        {dayId !== null && info && info.days > 1 && (
-          <div className="tool-pair">
-            <button type="button" className="button" disabled={info.number === 1 || save.busy} onClick={() => void save.run(() => api('plans.moveDay', dayId, info.number - 2)).then(done)}>
-              Move earlier
-            </button>
-            <button type="button" className="button" disabled={info.number === info.days || save.busy} onClick={() => void save.run(() => api('plans.moveDay', dayId, info.number)).then(done)}>
-              Move later
-            </button>
-          </div>
-        )}
-        {dayId !== null &&
-          (confirmDelete ? (
-            <Confirm
-              text={`Delete this day${info && info.items > 0 ? ` and its ${plural(info.items, 'exercise')}` : ''}? The exercises stay in your exercises.`}
-              confirm="Delete day"
-              busy={save.busy}
-              onCancel={() => setConfirmDelete(false)}
-              onConfirm={() => void save.run(() => api('plans.deleteDay', dayId)).then(done)}
-            />
-          ) : (
-            <button type="button" className="button danger-text" onClick={() => setConfirmDelete(true)}>
-              Delete day
-            </button>
-          ))}
       </form>
     </Sheet>
   )

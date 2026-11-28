@@ -281,9 +281,16 @@ export class PlanService {
     this.renumber(table, rest)
   }
 
+  /** Saves the order. An unnamed day ("Day N") takes its new number, so it never reads "Day 2" in first place (W30). */
   private renumber(table: 'plan_days' | 'plan_items', ids: string[]): void {
     const update = this.ctx.db.prepare(`UPDATE ${table} SET position = ? WHERE id = ?`)
     ids.forEach((id, position) => update.run(position, id))
+    if (table !== 'plan_days') return
+    const name = this.ctx.db.prepare('SELECT name FROM plan_days WHERE id = ?').pluck()
+    const rename = this.ctx.db.prepare('UPDATE plan_days SET name = ? WHERE id = ?')
+    ids.forEach((id, position) => {
+      if (/^Day \d+$/.test(name.get(id) as string)) rename.run(`Day ${position + 1}`, id)
+    })
   }
 }
 

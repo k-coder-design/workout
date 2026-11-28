@@ -16,6 +16,8 @@ A personal iPhone Home Screen web app (React + Vite + TypeScript) for tracking w
 - Schema changes are new migrations appended to `src/core/db/migrations.ts`; never edit an applied one. Keep docs/DATA_MODEL.md in step.
 - After user-visible changes, update PLAN.md (phase result, decision Wn) and the version in package.json.
 
+- The app must fit iPhone 13 Pro Max (428 × 926 pt) and iPhone 14 Pro Max (430 × 932 pt) at the same time (W29): no fixed page widths, safe areas through `env(safe-area-inset-*)`, and check new screens at both sizes.
+
 ## Layout
 
 - `src/core` — the domain layer and the database (runs in a Web Worker); `src/core/storage` — the save files.

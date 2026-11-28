@@ -1,4 +1,4 @@
-import type { CardioMachine, ExerciseKind, ExerciseSummary, MuscleGroup, Targets } from '../../shared/types'
+import type { CardioDetails, CardioMachine, ExerciseKind, ExerciseSummary, MuscleGroup, Targets } from '../../shared/types'
 
 export const KIND_LABELS: Record<ExerciseKind, string> = {
   weight: 'Weight',
@@ -34,6 +34,34 @@ export const MACHINE_LABELS: Record<CardioMachine, string> = {
   bike: 'Bike',
   elliptical: 'Elliptical',
   stairs: 'Stair climber'
+}
+
+/** Short names for the machine choice on the Cardio page (round 2 design). */
+export const MACHINE_SHORT: Record<CardioMachine, string> = {
+  treadmill: 'Treadmill',
+  bike: 'Bike',
+  elliptical: 'Elliptical',
+  stairs: 'Stairs'
+}
+
+/** 3200 m → "3.2 km", 10000 → "10 km". */
+export const km = (meters: number): string => `${kg(meters / 1000)} km`
+
+/** A cardio session in one line: "25:00 · 3.2 km · 4%", "30:00 · 10 km · level 6", "15:00 · 60 floors · level 7". */
+export function cardioLine(d: CardioDetails): string {
+  const parts: string[] = []
+  if (d.durationS !== null) parts.push(clock(d.durationS))
+  if (d.distanceM !== null) parts.push(km(d.distanceM))
+  if (d.floors !== null) parts.push(plural(d.floors, 'floor'))
+  if (d.steps !== null) parts.push(plural(d.steps, 'step'))
+  if (d.inclinePct !== null) parts.push(`${kg(d.inclinePct)}%`)
+  if (d.level !== null) parts.push(`level ${d.level}`)
+  return parts.join(' · ')
+}
+
+/** 7.68 km/h → "7:49 /km" — how a treadmill pace is usually read. */
+export function pace(kmh: number): string {
+  return `${clock(3600 / kmh)} /km`
 }
 
 export function kindLabel(exercise: Pick<ExerciseSummary, 'kind' | 'cardioMachine'>): string {

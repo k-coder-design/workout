@@ -25,5 +25,7 @@ export type Overlay =
   /** Finish, or the title, date and comment of a finished workout; `onClosed` leaves the workout page too. */
   | { type: 'workoutDetails'; id: string; onClosed: () => void }
   | { type: 'workoutExercises'; id: string; current: number; onPick: (index: number) => void }
+  /** Cardio on its own, from Today (phase 4). */
+  | { type: 'cardio' }
 
 export type Navigate = (overlay: Overlay) => void

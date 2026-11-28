@@ -2,7 +2,7 @@ import type { PlanDay } from '../../shared/types'
 import { Icon } from '../components/Icon'
 import { ErrorNote, useAction, useLoad } from '../components/controls'
 import { api } from '../lib/client'
-import { ago, hasTargets, localToday, longDate, plural, shortDate, targetText } from '../lib/format'
+import { ago, cardioLine, hasTargets, localToday, longDate, MACHINE_SHORT, plural, shortDate, targetText } from '../lib/format'
 import type { Navigate, Tab } from '../navigation'
 
 const dayLabel = (day: PlanDay): string => (day.name === `Day ${day.number}` ? day.name : `Day ${day.number} · ${day.name}`)
@@ -106,6 +106,10 @@ export function TodayScreen({ version, openTab, navigate, onChanged }: { version
                   <b>Empty</b>
                   <span className="muted small">no plan</span>
                 </button>
+                <button type="button" className="choice" onClick={() => navigate({ type: 'cardio' })}>
+                  <b>Cardio</b>
+                  <span className="muted small">on its own</span>
+                </button>
               </div>
               <p className="muted small">Doing a day moves the plan on; skipping a gym day changes nothing.</p>
             </section>
@@ -122,7 +126,11 @@ export function TodayScreen({ version, openTab, navigate, onChanged }: { version
                 <span className="row-text">
                   <span className="list-name">{w.title}</span>
                   <span className="muted small">
-                    {shortDate(w.date)} · {plural(w.exerciseCount, 'exercise')} · {plural(w.setCount, 'set')}
+                    {[
+                      shortDate(w.date),
+                      ...(w.setCount > 0 || w.cardio.length === 0 ? [plural(w.exerciseCount, 'exercise'), plural(w.setCount, 'set')] : []),
+                      ...w.cardio.map((c) => `${MACHINE_SHORT[c.machine]} ${cardioLine(c.details)}`)
+                    ].join(' · ')}
                   </span>
                 </span>
                 <Icon name="forward" size={18} />

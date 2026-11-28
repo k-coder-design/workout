@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import type { Workout } from '../../shared/types'
+import { CARDIO_MACHINES, type CardioMachine, type Workout } from '../../shared/types'
 import { Stepper } from '../components/Stepper'
 import { Confirm, ErrorNote, Field, Sheet, useAction, useLoad } from '../components/controls'
 import { api } from '../lib/client'
-import { duration, kg, kindLabel, num, plural, setsLine, shortDate } from '../lib/format'
+import { cardioLine, duration, kg, kindLabel, MACHINE_SHORT, num, plural, setsLine, shortDate } from '../lib/format'
 
 const useWorkout = (id: string) => useLoad(() => api('workouts.get', id), [id], `workouts.get:${id}`)
 
@@ -211,6 +211,18 @@ export function PickNameSheet({
         onDone(result)
       })
   }
+  const addCardio = (machine: CardioMachine) => {
+    let result: Workout | undefined
+    void save
+      .run(async () => {
+        result = await api('cardio.addToWorkout', workoutId, machine)
+      })
+      .then((ok) => {
+        if (!ok || !result) return
+        onClose()
+        onDone(result)
+      })
+  }
   const exact = found?.some((e) => e.name.toLocaleLowerCase() === text.trim().toLocaleLowerCase())
   // Swapping offers everything but the exercise being replaced.
   const choices = found?.filter((e) => e.id !== replacing?.exercise.id)
@@ -236,6 +248,18 @@ export function PickNameSheet({
         {mode === 'add' ? 'Not part of the plan: it is marked “Added” and the plan stays as it is.' : 'The new exercise goes right after this one; this one is marked skipped if it has no sets.'}
       </p>
       <ErrorNote error={save.error} />
+      {mode === 'add' && text.trim() === '' && (
+        <div className="cardio-pick">
+          <span className="label">Cardio</span>
+          <div className="suggestions">
+            {CARDIO_MACHINES.map((m) => (
+              <button key={m} type="button" disabled={save.busy} onClick={() => addCardio(m)}>
+                {MACHINE_SHORT[m]}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {choices && choices.length > 0 && (
         <div className="card list">
           {choices.slice(0, 12).map((e) => (
@@ -285,6 +309,7 @@ export function WorkoutDetailsSheet({ id, onClose, onClosed, onChanged }: { id: 
   }
 
   const sets = w?.exercises.reduce((n, e) => n + e.sets.length, 0) ?? 0
+  const logged = w?.exercises.filter((e) => e.sets.length > 0 || e.cardio !== null).length ?? 0
   const notDone = w?.exercises.filter((e) => e.status === 'pending') ?? []
   // Minutes so far while live; start to finish afterwards.
   const end = w?.finishedAt ? Date.parse(w.finishedAt) : Date.now()
@@ -307,8 +332,8 @@ export function WorkoutDetailsSheet({ id, onClose, onClosed, onChanged }: { id: 
             </span>
             <div className="stats">
               <span className="stat">
-                <b>{w.exercises.filter((e) => e.sets.length > 0).length}</b>
-                <span className="muted small">{w.exercises.filter((e) => e.sets.length > 0).length === 1 ? 'exercise' : 'exercises'}</span>
+                <b>{logged}</b>
+                <span className="muted small">{logged === 1 ? 'exercise' : 'exercises'}</span>
               </span>
               <span className="stat">
                 <b>{sets}</b>
@@ -384,7 +409,7 @@ export function WorkoutExercisesSheet({ id, current, onPick, onClose }: { id: st
                   {n + 1}. {e.exercise.name}
                 </span>
                 <span className="muted small">
-                  {e.status === 'skipped' ? 'Skipped' : e.sets.length === 0 ? 'Not started' : setsLine(e.sets, e.exercise.kind)}
+                  {e.status === 'skipped' ? 'Skipped' : e.cardio ? cardioLine(e.cardio) : e.sets.length === 0 ? 'Not started' : setsLine(e.sets, e.exercise.kind)}
                 </span>
               </span>
               {e.status === 'done' && <span className="tag">Done</span>}

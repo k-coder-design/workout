@@ -1,5 +1,6 @@
 import type { ApiHandlers } from '../shared/api'
 import type { AppStatus } from '../shared/types'
+import { CardioService } from './domain/cardio'
 import type { Context } from './domain/context'
 import { ExerciseService } from './domain/exercises'
 import { PlanService } from './domain/plans'
@@ -23,6 +24,7 @@ export function createHandlers(ctx: Context, app: AppControl): ApiHandlers {
   const exercises = new ExerciseService(ctx)
   const plans = new PlanService(ctx)
   const workouts = new WorkoutService(ctx)
+  const cardio = new CardioService(ctx)
   return {
     'app.status': () => app.status(),
     'settings.get': () => settings.get(),
@@ -70,6 +72,12 @@ export function createHandlers(ctx: Context, app: AppControl): ApiHandlers {
     'workouts.deleteSet': (setId) => workouts.deleteSet(setId),
     'notes.add': (exerciseId, text, fromWorkoutId) => workouts.addNote(exerciseId, text, fromWorkoutId),
     'notes.setDone': (noteId, done) => workouts.setNoteDone(noteId, done),
+
+    'cardio.log': (input) => cardio.log(input),
+    'cardio.addToWorkout': (workoutId, machine) => cardio.addToWorkout(workoutId, machine),
+    'cardio.save': (id, input) => cardio.save(id, input),
+    'cardio.clear': (id) => cardio.clear(id),
+    'cardio.last': (machine) => cardio.last(machine),
 
     'backup.create': (today) => (app.backup ? app.backup(today) : unavailable()),
     'backup.restore': (bytes) => (app.restore ? app.restore(bytes) : unavailable())

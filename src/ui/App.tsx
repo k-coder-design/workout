@@ -4,6 +4,7 @@ import { Icon, type IconName } from './components/Icon'
 import { errorText } from './components/controls'
 import { api, ApiError } from './lib/client'
 import type { Overlay, Tab } from './navigation'
+import { CardioPage } from './screens/CardioPage'
 import { DaySheet } from './screens/DaySheet'
 import { ExerciseForm } from './screens/ExerciseForm'
 import { ExercisePage } from './screens/ExercisePage'
@@ -140,5 +141,15 @@ function OverlayView({ overlay, version, push, pop, changed }: { overlay: Overla
       return <WorkoutDetailsSheet id={overlay.id} onClose={pop} onClosed={overlay.onClosed} onChanged={changed} />
     case 'workoutExercises':
       return <WorkoutExercisesSheet id={overlay.id} current={overlay.current} onPick={overlay.onPick} onClose={pop} />
+    case 'cardio':
+      return (
+        <CardioPage
+          onBack={pop}
+          onSaved={() => {
+            changed()
+            pop()
+          }}
+        />
+      )
   }
 }

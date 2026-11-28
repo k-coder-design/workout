@@ -1,6 +1,6 @@
 # Data model
 
-**Status: approved 28.11.2026 (phase 0).** The tables below are built in phase 2 (library and plans — built, migration 2), phase 3 (workouts — built, migration 3), phase 4 (cardio) and phase 7 (body).
+**Status: approved 28.11.2026 (phase 0).** The tables below are built in phase 2 (library and plans — built, migration 2), phase 3 (workouts — built, migration 3), phase 4 (cardio — built, migration 4) and phase 7 (body).
 
 Storage (W5): one SQLite database, kept in memory in a Web Worker and written after every change to one of two save files on the phone in turn (`src/core/storage/saves.ts`). Not encrypted (W3).
 
@@ -176,6 +176,8 @@ The cue shown in a workout is read from the plan item (`plan_items.note`), so it
 ## Cardio (phase 4)
 
 A cardio session is a `workout_exercises` row of a `cardio` exercise — inside a strength workout, or as the only item of a workout titled "Cardio". So the calendar and history treat it like any workout.
+
+Rules (W32): each machine has one library exercise, the oldest non-archived `cardio` exercise with that `cardio_machine`, else one made on first use ("Treadmill", "Bike", "Elliptical", "Stair climber"; "(cardio)" is added if a strength exercise already has the name). Cardio on its own is saved as a finished workout titled "Cardio", dated as chosen, ending when saved and starting its duration earlier. A `cardio_details` row makes its exercise `done`; clearing it makes it `pending` again. Time is required; fields a machine doesn't have are stored as NULL; `avg_speed_kmh` is worked out from distance and time, to 0.1. "Last time" is the latest earlier session on any exercise of the same machine.
 
 ### `cardio_details`
 

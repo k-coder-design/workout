@@ -14,6 +14,7 @@ import type {
   WorkoutStatus,
   WorkoutSummary
 } from '../../shared/types'
+import { lastCardio, toCardio, type CardioRow } from './cardio'
 import type { Context } from './context'
 import { DomainError } from './errors'
 import { ExerciseService, toSummary } from './exercises'
@@ -93,7 +94,7 @@ const toNote = (r: NoteRow): NextNote => ({
 })
 
 /** YYYY-MM-DD that is a real calendar date. */
-function validDate(value: unknown): string {
+export function validDate(value: unknown): string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new DomainError('VALIDATION', 'Date: YYYY-MM-DD')
   const [y, m, d] = value.split('-').map(Number) as [number, number, number]
   const date = new Date(Date.UTC(y, m - 1, d))
@@ -154,6 +155,9 @@ export class WorkoutService {
          FROM sets s JOIN workout_exercises we ON we.id = s.workout_exercise_id WHERE we.workout_id = ? ORDER BY s.position`
       )
       .all(id) as SetRow[]
+    const cardioRows = this.ctx.db
+      .prepare('SELECT c.* FROM cardio_details c JOIN workout_exercises we ON we.id = c.workout_exercise_id WHERE we.workout_id = ?')
+      .all(id) as Array<CardioRow & { workout_exercise_id: string }>
     const dayNumber =
       w.plan_day_id === null
         ? null
@@ -191,8 +195,10 @@ export class WorkoutService {
       cue: r.cue,
       comment: r.comment,
       sets: setRows.filter((s) => s.workout_exercise_id === r.id).map(toSet),
-      last: this.lastTime(r.ex_id, w),
-      notes: this.openNotes(r.ex_id)
+      last: r.ex_kind === 'cardio' ? null : this.lastTime(r.ex_id, w),
+      notes: this.openNotes(r.ex_id),
+      cardio: ((row) => (row ? toCardio(row) : null))(cardioRows.find((c) => c.workout_exercise_id === r.id)),
+      lastCardio: r.ex_kind === 'cardio' && r.ex_machine !== null ? lastCardio(this.ctx, r.ex_machine, w) : null
     }))
     return {
       id: w.id,
@@ -213,11 +219,16 @@ export class WorkoutService {
     const rows = this.ctx.db
       .prepare(
         `SELECT w.id, w.date, w.title, w.status, w.started_at, w.finished_at,
-                (SELECT COUNT(DISTINCT s.workout_exercise_id) FROM sets s JOIN workout_exercises we ON we.id = s.workout_exercise_id WHERE we.workout_id = w.id) AS exercise_count,
+                (SELECT COUNT(*) FROM workout_exercises we WHERE we.workout_id = w.id
+                   AND (EXISTS (SELECT 1 FROM sets s WHERE s.workout_exercise_id = we.id) OR EXISTS (SELECT 1 FROM cardio_details c WHERE c.workout_exercise_id = we.id))) AS exercise_count,
                 (SELECT COUNT(*) FROM sets s JOIN workout_exercises we ON we.id = s.workout_exercise_id WHERE we.workout_id = w.id) AS set_count
          FROM workouts w ORDER BY w.date DESC, w.started_at DESC, w.created_at DESC LIMIT ?`
       )
       .all(Math.max(1, Math.min(100, Math.floor(limit)))) as Array<WorkoutRow & { exercise_count: number; set_count: number }>
+    const cardio = this.ctx.db.prepare(
+      `SELECT e.cardio_machine, c.* FROM cardio_details c JOIN workout_exercises we ON we.id = c.workout_exercise_id
+       JOIN exercises e ON e.id = we.exercise_id WHERE we.workout_id = ? AND e.cardio_machine IS NOT NULL ORDER BY we.position`
+    )
     return rows.map((r) => ({
       id: r.id,
       date: r.date,
@@ -226,7 +237,8 @@ export class WorkoutService {
       startedAt: r.started_at,
       finishedAt: r.finished_at,
       exerciseCount: r.exercise_count,
-      setCount: r.set_count
+      setCount: r.set_count,
+      cardio: (cardio.all(r.id) as Array<CardioRow & { cardio_machine: CardioMachine }>).map((c) => ({ machine: c.cardio_machine, details: toCardio(c) }))
     }))
   }
 
@@ -341,8 +353,9 @@ export class WorkoutService {
   setExerciseStatus(workoutExerciseId: string, status: 'pending' | 'skipped'): Workout {
     const row = this.exerciseRow(workoutExerciseId)
     if (status !== 'pending' && status !== 'skipped') throw new DomainError('VALIDATION', 'Unknown status')
-    if (status === 'skipped' && this.setCount(workoutExerciseId) > 0) throw new DomainError('VALIDATION', 'This exercise has sets. Delete them to skip it.')
-    const next = status === 'pending' && this.setCount(workoutExerciseId) > 0 ? 'done' : status
+    const logged = this.setCount(workoutExerciseId) > 0 || this.ctx.db.prepare('SELECT 1 FROM cardio_details WHERE workout_exercise_id = ?').get(workoutExerciseId) !== undefined
+    if (status === 'skipped' && logged) throw new DomainError('VALIDATION', 'This exercise is already logged. Clear it to skip it.')
+    const next = status === 'pending' && logged ? 'done' : status
     this.ctx.db.prepare('UPDATE workout_exercises SET status = ? WHERE id = ?').run(next, workoutExerciseId)
     return this.touch(row.workout_id)
   }
@@ -450,20 +463,23 @@ export class WorkoutService {
     return { workoutId: row.workout_id, date: row.date, sets: sets.map(toSet) }
   }
 
-  private insertExercise(workoutId: string, exerciseId: string, position: number, substituteFor: string | null): void {
+  /** Adds an exercise to a workout at `position`; returns the new row's id. */
+  insertExercise(workoutId: string, exerciseId: string, position: number, substituteFor: string | null): string {
     if (this.exerciseCount(workoutId) >= MAX_EXERCISES) throw new DomainError('VALIDATION', `A workout has at most ${MAX_EXERCISES} exercises`)
     const archived = this.ctx.db.prepare('SELECT archived FROM exercises WHERE id = ?').pluck().get(exerciseId) as number | undefined
     if (archived === undefined) throw new DomainError('NOT_FOUND', 'Exercise not found')
+    const id = this.ctx.newId()
     this.ctx.db
       .prepare(
         `INSERT INTO workout_exercises (id, workout_id, exercise_id, position, plan_item_id, status, substitute_for,
            planned_sets, planned_reps_min, planned_reps_max, planned_weight_kg, planned_duration_s, comment)
          VALUES (?, ?, ?, ?, NULL, 'pending', ?, NULL, NULL, NULL, NULL, NULL, NULL)`
       )
-      .run(this.ctx.newId(), workoutId, exerciseId, position, substituteFor)
+      .run(id, workoutId, exerciseId, position, substituteFor)
+    return id
   }
 
-  private exerciseCount(workoutId: string): number {
+  exerciseCount(workoutId: string): number {
     return this.ctx.db.prepare('SELECT COUNT(*) FROM workout_exercises WHERE workout_id = ?').pluck().get(workoutId) as number
   }
 
@@ -494,7 +510,7 @@ export class WorkoutService {
     return id
   }
 
-  private touch(workoutId: string): Workout {
+  touch(workoutId: string): Workout {
     this.ctx.db.prepare('UPDATE workouts SET updated_at = ? WHERE id = ?').run(this.ctx.now(), workoutId)
     return this.get(workoutId)
   }

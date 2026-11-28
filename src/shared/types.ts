@@ -159,6 +159,52 @@ export interface NextNote {
   doneAt: string | null
 }
 
+/** A cardio session's numbers (W13). Fields a machine doesn't have are null. */
+export interface CardioDetails {
+  durationS: number | null
+  distanceM: number | null
+  /** Worked out from distance and time when both are given. */
+  avgSpeedKmh: number | null
+  inclinePct: number | null
+  level: number | null
+  floors: number | null
+  steps: number | null
+  avgHeartRate: number | null
+  calories: number | null
+}
+
+/** What the cardio form sends; the core keeps only the fields of the machine and works out the speed. */
+export interface CardioInput {
+  durationS: number | null
+  distanceM: number | null
+  inclinePct: number | null
+  level: number | null
+  floors: number | null
+  steps: number | null
+  avgHeartRate: number | null
+  calories: number | null
+}
+
+/** Cardio on its own (from Today): saved as a finished workout called "Cardio". */
+export interface LogCardioInput extends CardioInput {
+  machine: CardioMachine
+  /** Local date YYYY-MM-DD. */
+  date: string
+  comment: string | null
+}
+
+/** The latest earlier session on a machine, for "Last time". */
+export interface LastCardio {
+  workoutId: string
+  date: string
+  details: CardioDetails
+}
+
+export interface CardioBrief {
+  machine: CardioMachine
+  details: CardioDetails
+}
+
 export interface WorkoutExercise {
   id: string
   exercise: ExerciseSummary
@@ -176,6 +222,10 @@ export interface WorkoutExercise {
   last: LastTime | null
   /** Notes for next time not ticked off yet. */
   notes: NextNote[]
+  /** A cardio exercise's numbers once saved (phase 4); null otherwise. */
+  cardio: CardioDetails | null
+  /** For a cardio exercise: the latest earlier session on the same machine. */
+  lastCardio: LastCardio | null
 }
 
 export interface Workout {
@@ -199,9 +249,11 @@ export interface WorkoutSummary {
   status: WorkoutStatus
   startedAt: string | null
   finishedAt: string | null
-  /** Exercises with at least one set. */
+  /** Exercises with at least one set or saved cardio. */
   exerciseCount: number
   setCount: number
+  /** Cardio done in this workout, in order. */
+  cardio: CardioBrief[]
 }
 
 export interface StartWorkoutInput {

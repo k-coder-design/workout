@@ -128,7 +128,7 @@ describe('workouts', () => {
     expect(now.exercises[3]!.exercise.id).toBe(box!.exercise.id)
 
     a['workouts.addSet'](now.exercises[1]!.id, set(40, 12))
-    expect(() => a['workouts.setExerciseStatus'](now.exercises[1]!.id, 'skipped')).toThrow(/has sets/)
+    expect(() => a['workouts.setExerciseStatus'](now.exercises[1]!.id, 'skipped')).toThrow(/already logged/)
     now = a['workouts.removeExercise'](now.exercises[3]!.id)
     expect(now.exercises.map((e) => e.exercise.name)).toEqual(['Upper block thrust', 'Lat pulldown', 'Box'])
   })

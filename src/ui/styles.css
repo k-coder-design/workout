@@ -1620,7 +1620,9 @@ p {
   color: var(--ink);
 }
 
-.focus .add-field input {
+.focus .add-field input,
+.focus .field input,
+.focus .field textarea {
   background: rgba(255, 255, 255, 0.22);
   border-color: transparent;
 }
@@ -1713,7 +1715,9 @@ html[data-design='lines'] .focus .stepper-row button {
   border: 1px solid #3a3c40;
 }
 
-html[data-design='lines'] .focus .add-field input {
+html[data-design='lines'] .focus .add-field input,
+html[data-design='lines'] .focus .field input,
+html[data-design='lines'] .focus .field textarea {
   background: transparent;
   border-color: var(--line-strong);
 }
@@ -1797,4 +1801,56 @@ html[data-design='lines'] .focus .stat b {
 
 html[data-design='lines'] .focus .confirm {
   border-color: var(--danger);
+}
+
+/* ——— Cardio (phase 4) ——— */
+
+.cardio-card {
+  gap: 12px;
+}
+
+.cardio-card .info-row.first {
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* What the form works out as you type: speed and pace, or floors per minute. */
+.computed {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  font-variant-numeric: tabular-nums;
+}
+
+.focus .computed {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.computed .label,
+.computed b {
+  white-space: nowrap;
+}
+
+.computed b {
+  font-size: 16px;
+}
+
+.cardio-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+html[data-design='lines'] .focus .computed {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* Lines keeps focus blocks dark, so their hints need the light hint colour back. */
+html[data-design='lines'] .focus input::placeholder,
+html[data-design='lines'] .focus textarea::placeholder {
+  color: var(--faint);
 }

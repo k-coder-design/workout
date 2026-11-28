@@ -1,5 +1,9 @@
 import type {
   AppStatus,
+  CardioInput,
+  CardioMachine,
+  LastCardio,
+  LogCardioInput,
   DayInput,
   Exercise,
   ExerciseInput,
@@ -71,6 +75,14 @@ export interface ApiContract {
   'notes.add'(exerciseId: string, text: string, fromWorkoutId: string | null): NextNote
   'notes.setDone'(noteId: string, done: boolean): NextNote
 
+  /** Cardio on its own (phase 4): a finished "Cardio" workout on that date. */
+  'cardio.log'(input: LogCardioInput): Workout
+  /** A machine's exercise added to a workout, waiting for its numbers. */
+  'cardio.addToWorkout'(workoutId: string, machine: CardioMachine): Workout
+  'cardio.save'(workoutExerciseId: string, input: CardioInput): Workout
+  'cardio.clear'(workoutExerciseId: string): Workout
+  'cardio.last'(machine: CardioMachine): LastCardio | null
+
   /** A backup file of everything (W3); `today` is the phone's local date, remembered as the last backup. */
   'backup.create'(today: string): Promise<Uint8Array>
   /** Replaces everything with a backup file after checking it. */
@@ -91,7 +103,8 @@ const READ_METHODS: readonly ApiMethod[] = [
   'plans.get',
   'workouts.current',
   'workouts.get',
-  'workouts.recent'
+  'workouts.recent',
+  'cardio.last'
 ]
 
 /** Methods that change data: the Worker saves the database after each of them. */
@@ -129,6 +142,10 @@ export const WRITE_METHODS: ReadonlySet<ApiMethod> = new Set<ApiMethod>([
   'workouts.deleteSet',
   'notes.add',
   'notes.setDone',
+  'cardio.log',
+  'cardio.addToWorkout',
+  'cardio.save',
+  'cardio.clear',
   'backup.create',
   'backup.restore'
 ])

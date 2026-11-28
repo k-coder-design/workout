@@ -130,6 +130,21 @@ const MIGRATIONS: string[] = [
     done_at TEXT
   );
   CREATE INDEX next_notes_exercise ON next_notes (exercise_id, done_at);
+  `,
+  // 4 — cardio (phase 4, W13): one row of machine numbers per cardio exercise in a workout.
+  `
+  CREATE TABLE cardio_details (
+    workout_exercise_id TEXT PRIMARY KEY REFERENCES workout_exercises (id) ON DELETE CASCADE,
+    duration_s INTEGER,
+    distance_m INTEGER,
+    avg_speed_kmh REAL,
+    incline_pct REAL,
+    level INTEGER,
+    floors INTEGER,
+    steps INTEGER,
+    avg_heart_rate INTEGER,
+    calories INTEGER
+  );
   `
 ]
 

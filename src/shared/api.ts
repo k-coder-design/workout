@@ -20,6 +20,7 @@ import type {
   StartWorkoutInput,
   Workout,
   WorkoutInput,
+  WorkoutStreak,
   WorkoutSummary
 } from './types'
 
@@ -60,6 +61,10 @@ export interface ApiContract {
   'workouts.current'(): Workout | null
   'workouts.get'(id: string): Workout
   'workouts.recent'(limit?: number): WorkoutSummary[]
+  /** Workouts from one local date to another, both included, oldest first (the calendar, at most 63 days). */
+  'workouts.between'(from: string, to: string): WorkoutSummary[]
+  /** Weeks in a row with enough workouts, as of the phone's local date (W35). */
+  'workouts.streak'(today: string): WorkoutStreak
   'workouts.start'(input: StartWorkoutInput): Workout
   'workouts.update'(id: string, input: WorkoutInput): Workout
   'workouts.finish'(id: string): Workout
@@ -104,6 +109,8 @@ const READ_METHODS: readonly ApiMethod[] = [
   'workouts.current',
   'workouts.get',
   'workouts.recent',
+  'workouts.between',
+  'workouts.streak',
   'cardio.last'
 ]
 

@@ -160,6 +160,8 @@ Pre-filling (W8, W25): the entry for the next set takes its weight and time from
 
 The cue shown in a workout is read from the plan item (`plan_items.note`), so it is not copied. Rules in the database: `status` and `counted` are checked, and a partial unique index (`workouts_one_in_progress`) allows only one workout in progress.
 
+**Calendar** (phase 5, W35, no schema change): a workout counts as **cardio** when it has cardio numbers and no sets, otherwise as a **workout** (an empty one included). Weeks run Monday to Sunday. The weekly streak is the number of weeks in a row, up to a given day, with at least 2 workouts; the week of that day counts once it has 2 and never breaks the streak. "Planned" counts a workout's exercises that came from the plan (not swaps), "added" the ones added during a planned workout (W20).
+
 ### `next_notes`
 
 "Next time, reduce it to 7.5 × 2" — a note that appears the next time this exercise is logged.

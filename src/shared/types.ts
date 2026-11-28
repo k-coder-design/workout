@@ -249,11 +249,29 @@ export interface WorkoutSummary {
   status: WorkoutStatus
   startedAt: string | null
   finishedAt: string | null
+  /** `cardio` — only cardio numbers and no sets (cardio on its own); anything else is a workout (W35). */
+  kind: 'workout' | 'cardio'
   /** Exercises with at least one set or saved cardio. */
   exerciseCount: number
   setCount: number
+  /** Exercises that came from the plan; null for a workout without a plan day. */
+  planned: number | null
+  /** Of those, how many were done. */
+  plannedDone: number
+  skipped: number
+  /** Added during a planned workout, not from the plan (W20). */
+  added: number
   /** Cardio done in this workout, in order. */
   cardio: CardioBrief[]
+}
+
+/** Weeks in a row with enough workouts (W35). */
+export interface WorkoutStreak {
+  weeks: number
+  /** Workouts so far in the week of the given day. */
+  thisWeek: number
+  /** Workouts a week that keep the streak. */
+  target: number
 }
 
 export interface StartWorkoutInput {

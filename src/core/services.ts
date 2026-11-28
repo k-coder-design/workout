@@ -58,6 +58,8 @@ export function createHandlers(ctx: Context, app: AppControl): ApiHandlers {
     'workouts.current': () => workouts.current(),
     'workouts.get': (id) => workouts.get(id),
     'workouts.recent': (limit) => workouts.recent(limit),
+    'workouts.between': (from, to) => workouts.between(from, to),
+    'workouts.streak': (today) => workouts.streak(today),
     'workouts.start': (input) => workouts.start(input),
     'workouts.update': (id, input) => workouts.update(id, input),
     'workouts.finish': (id) => workouts.finish(id),

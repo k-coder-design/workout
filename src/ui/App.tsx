@@ -4,11 +4,13 @@ import { Icon, type IconName } from './components/Icon'
 import { errorText } from './components/controls'
 import { api, ApiError } from './lib/client'
 import type { Overlay, Tab } from './navigation'
+import { CalendarScreen } from './screens/CalendarScreen'
 import { CardioPage } from './screens/CardioPage'
 import { DaySheet } from './screens/DaySheet'
 import { ExerciseForm } from './screens/ExerciseForm'
 import { ExercisePage } from './screens/ExercisePage'
 import { ItemSheet } from './screens/ItemSheet'
+import { LogDaySheet } from './screens/LogDaySheet'
 import { LibraryPage } from './screens/LibraryPage'
 import { MoreScreen } from './screens/MoreScreen'
 import { PlanScreen } from './screens/PlanScreen'
@@ -85,7 +87,7 @@ export function App() {
       <div className="tab-content">
         {tab === 'today' && <TodayScreen version={version} openTab={openTab} navigate={push} onChanged={changed} />}
         {tab === 'plan' && <PlanScreen version={version} navigate={push} onChanged={changed} />}
-        {tab === 'calendar' && <SoonScreen title="Calendar" text="A month of workouts and cardio, with a streak and workouts per week, arrives once workouts can be logged." />}
+        {tab === 'calendar' && <CalendarScreen version={version} navigate={push} />}
         {tab === 'progress' && <SoonScreen title="Progress" text="Top weight, estimated one-rep max, volume and records for each exercise appear after your first logged workouts." />}
         {tab === 'more' && <MoreScreen version={version} navigate={push} onChanged={changed} />}
       </div>
@@ -141,9 +143,12 @@ function OverlayView({ overlay, version, push, pop, changed }: { overlay: Overla
       return <WorkoutDetailsSheet id={overlay.id} onClose={pop} onClosed={overlay.onClosed} onChanged={changed} />
     case 'workoutExercises':
       return <WorkoutExercisesSheet id={overlay.id} current={overlay.current} onPick={overlay.onPick} onClose={pop} />
+    case 'logDay':
+      return <LogDaySheet date={overlay.date} navigate={push} onClose={pop} onChanged={changed} />
     case 'cardio':
       return (
         <CardioPage
+          date={overlay.date}
           onBack={pop}
           onSaved={() => {
             changed()

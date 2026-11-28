@@ -4,7 +4,7 @@ import { Icon } from '../components/Icon'
 import { Stepper } from '../components/Stepper'
 import { ErrorNote, useAction, useLoad } from '../components/controls'
 import { api } from '../lib/client'
-import { cardioLine, clock, duration, hasTargets, kg, MACHINE_SHORT, num, setsLine, setWeight, shortDate, targetText } from '../lib/format'
+import { cardioLine, clock, duration, hasTargets, kg, localToday, MACHINE_SHORT, num, setsLine, setWeight, shortDate, targetText } from '../lib/format'
 import type { Navigate } from '../navigation'
 import { CardioFields, cardioDraft, cardioInput } from './CardioForm'
 
@@ -64,7 +64,17 @@ export function WorkoutPage({ id, version, navigate, onBack, onChanged }: { id: 
         </button>
         <div className="workout-title">
           <span className="workout-name">{w.title}</span>
-          <span className="muted small">{live && w.startedAt ? <Elapsed since={w.startedAt} /> : shortDate(w.date)}</span>
+          <span className="muted small">
+            {live && w.startedAt ? (
+              <>
+                {/* Logging another day (from the Calendar) shows that day too. */}
+                {w.date !== localToday() && `${shortDate(w.date)} · `}
+                <Elapsed since={w.startedAt} />
+              </>
+            ) : (
+              shortDate(w.date)
+            )}
+          </span>
         </div>
         <button type="button" className={`button small ${live ? 'primary' : ''}`} onClick={openDetails}>
           {live ? 'Finish' : 'Edit'}

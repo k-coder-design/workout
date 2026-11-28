@@ -1,4 +1,4 @@
-/** A tab whose screen arrives in a later phase (Calendar — phase 5, Progress — phase 6). */
+/** A tab whose screen arrives in a later phase (Progress — phase 6). */
 export function SoonScreen({ title, text }: { title: string; text: string }) {
   return (
     <div className="screen">

@@ -1,4 +1,4 @@
-import type { CardioDetails, CardioMachine, ExerciseKind, ExerciseSummary, MuscleGroup, Targets } from '../../shared/types'
+import type { CardioDetails, CardioMachine, ExerciseKind, ExerciseSummary, MuscleGroup, Targets, WorkoutSummary } from '../../shared/types'
 
 export const KIND_LABELS: Record<ExerciseKind, string> = {
   weight: 'Weight',
@@ -178,4 +178,43 @@ export function siteName(url: string): string {
   } catch {
     return url
   }
+}
+
+const epochDay = (date: string): number => {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number]
+  return Date.UTC(y, m - 1, d) / 86_400_000
+}
+
+/** YYYY-MM-DD plus some days. */
+export const addDays = (date: string, days: number): string => new Date((epochDay(date) + days) * 86_400_000).toISOString().slice(0, 10)
+
+/** The Monday of a date's week (the calendar's weeks start on Monday). 1 January 1970 was a Thursday. */
+export const mondayOf = (date: string): string => addDays(date, -((epochDay(date) + 3) % 7))
+
+/** "2026-11" → "November 2026". */
+export function monthLabel(month: string): string {
+  const [y, m] = month.split('-').map(Number) as [number, number]
+  return new Date(y, m - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+}
+
+/** "2026-11" moved by some months. */
+export function addMonths(month: string, months: number): string {
+  const [y, m] = month.split('-').map(Number) as [number, number]
+  const index = y * 12 + (m - 1) + months
+  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`
+}
+
+/** A workout in one line for the calendar: "52 min · 5 of 6 planned · 14 sets · 1 skipped · 1 added". */
+export function workoutLine(w: WorkoutSummary): string {
+  const parts: string[] = []
+  if (w.status === 'in_progress') parts.push('In progress')
+  else if (w.startedAt && w.finishedAt) parts.push(`${Math.max(1, Math.round((Date.parse(w.finishedAt) - Date.parse(w.startedAt)) / 60000))} min`)
+  if (w.kind === 'workout') {
+    parts.push(w.planned !== null && w.planned > 0 ? `${w.plannedDone} of ${w.planned} planned` : plural(w.exerciseCount, 'exercise'))
+    parts.push(plural(w.setCount, 'set'))
+    if (w.skipped > 0) parts.push(`${w.skipped} skipped`)
+    if (w.added > 0) parts.push(`${w.added} added`)
+  }
+  for (const c of w.cardio) parts.push(`${MACHINE_SHORT[c.machine]} ${cardioLine(c.details)}`)
+  return parts.join(' · ')
 }

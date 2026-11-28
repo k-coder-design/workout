@@ -1852,3 +1852,153 @@ html[data-design='lines'] .focus input::placeholder,
 html[data-design='lines'] .focus textarea::placeholder {
   color: var(--faint);
 }
+
+/* ——— Calendar (phase 5, W35) ——— */
+
+.month-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.month-nav h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.calendar {
+  padding: 10px 8px 12px;
+  gap: 2px;
+}
+
+/* Seven days and a narrow column with the week's workouts. */
+.cal-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr)) 30px;
+  align-items: center;
+  gap: 2px;
+}
+
+.cal-row.head {
+  padding-bottom: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.cal-day {
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-day.other,
+.cal-day.future {
+  color: var(--faint);
+  font-weight: 400;
+}
+
+.cal-day.today {
+  background: var(--accent-soft);
+}
+
+.cal-day.on {
+  background: var(--grad);
+  color: var(--on-grad);
+  font-weight: 800;
+}
+
+.cal-marks {
+  display: flex;
+  gap: 3px;
+  height: 7px;
+}
+
+.mark {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.mark.workout {
+  background: var(--accent);
+}
+
+.mark.cardio {
+  border: 2px solid var(--accent);
+}
+
+.cal-day.on .mark.workout {
+  background: var(--on-grad);
+}
+
+.cal-day.on .mark.cardio {
+  border-color: var(--on-grad);
+}
+
+.cal-week {
+  text-align: center;
+  color: var(--faint);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-week.met {
+  color: var(--accent-text);
+}
+
+.cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding: 10px 6px 0;
+  border-top: 1px solid var(--line);
+  margin-top: 6px;
+  font-size: 13px;
+}
+
+.cal-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.day-detail .list-row {
+  padding: 10px 0;
+}
+
+.month-summary p {
+  margin: 0;
+}
+
+html[data-design='lines'] .cal-day.on {
+  background: var(--segment);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+html[data-design='lines'] .cal-day.on .mark.workout {
+  background: var(--accent);
+}
+
+html[data-design='lines'] .cal-day.on .mark.cardio {
+  border-color: var(--accent);
+}

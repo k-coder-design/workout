@@ -19,8 +19,9 @@ function lastMachine(): CardioMachine {
 /**
  * Cardio on its own, from Today (phase 4, round 2 design): pick the machine, type its numbers, save. It is kept
  * as a finished workout called "Cardio" and shows under Recent workouts. The machine used last is chosen first.
+ * From the Calendar it is dated the chosen day.
  */
-export function CardioPage({ onBack, onSaved }: { onBack: () => void; onSaved: () => void }) {
+export function CardioPage({ date, onBack, onSaved }: { date?: string; onBack: () => void; onSaved: () => void }) {
   const [machine, setMachine] = useState<CardioMachine>(lastMachine)
   // Each load says which machine it is for: two machines with no sessions both load null, and the form must still
   // start again for the new one.
@@ -43,7 +44,7 @@ export function CardioPage({ onBack, onSaved }: { onBack: () => void; onSaved: (
   }
   const submit = () => {
     if (!draft) return
-    void save.run(() => api('cardio.log', { machine, date: localToday(), comment: comment.trim() || null, ...cardioInput(draft) })).then((ok) => {
+    void save.run(() => api('cardio.log', { machine, date: date ?? localToday(), comment: comment.trim() || null, ...cardioInput(draft) })).then((ok) => {
       if (!ok) return
       try {
         localStorage.setItem(MACHINE_KEY, machine)
@@ -55,8 +56,9 @@ export function CardioPage({ onBack, onSaved }: { onBack: () => void; onSaved: (
   }
 
   return (
-    <Page back="Today" onBack={onBack}>
+    <Page back={date ? 'Calendar' : 'Today'} onBack={onBack}>
       <h1>Cardio</h1>
+      {date && date !== localToday() && <p className="muted">For {shortDate(date)}</p>}
       <Segmented label="Machine" options={CARDIO_MACHINES.map((m) => ({ value: m, label: MACHINE_SHORT[m] }))} value={machine} onChange={pick} />
       <section className="card focus cardio-card">
         <div className="info-row first">

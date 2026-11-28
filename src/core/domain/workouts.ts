@@ -12,6 +12,7 @@ import type {
   WorkoutInput,
   WorkoutSet,
   WorkoutStatus,
+  WorkoutStreak,
   WorkoutSummary
 } from '../../shared/types'
 import { lastCardio, toCardio, type CardioRow } from './cardio'
@@ -22,6 +23,32 @@ import { cleanText, requiredName } from './text'
 
 const MAX_EXERCISES = 60
 const MAX_SETS = 50
+/** Workouts a week that keep the streak going (W35, the round 2 Calendar: "2+ workouts every week"). */
+const WEEKLY_TARGET = 2
+
+/**
+ * A workout, not cardio on its own (W35): it has sets, or nothing at all is logged in it yet — only a workout with
+ * cardio numbers and no sets counts as cardio. SQL on `workouts w`.
+ */
+const IS_WORKOUT = `(EXISTS (SELECT 1 FROM workout_exercises we JOIN sets s ON s.workout_exercise_id = we.id WHERE we.workout_id = w.id)
+  OR NOT EXISTS (SELECT 1 FROM workout_exercises we JOIN cardio_details c ON c.workout_exercise_id = we.id WHERE we.workout_id = w.id))`
+
+/** An exercise of a planned workout that came from the plan (not added, not a swap). SQL on `workout_exercises we`. */
+const FROM_PLAN = `(we.substitute_for IS NULL AND (we.plan_item_id IS NOT NULL OR we.planned_sets IS NOT NULL OR we.planned_reps_min IS NOT NULL
+  OR we.planned_weight_kg IS NOT NULL OR we.planned_duration_s IS NOT NULL))`
+
+const epochDay = (date: string): number => {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number]
+  return Date.UTC(y, m - 1, d) / 86_400_000
+}
+const fromEpochDay = (n: number): string => new Date(n * 86_400_000).toISOString().slice(0, 10)
+const daysBetween = (from: string, to: string): number => epochDay(to) - epochDay(from)
+const addDays = (date: string, days: number): string => fromEpochDay(epochDay(date) + days)
+/** The Monday of a date's week (weeks start on Monday). Day 0 of the epoch, 1970-01-01, was a Thursday. */
+export const mondayOf = (date: string): string => {
+  const n = epochDay(date)
+  return fromEpochDay(n - ((n + 3) % 7))
+}
 
 interface WorkoutRow {
   id: string
@@ -216,15 +243,53 @@ export class WorkoutService {
 
   /** Latest workouts first (by date, then start). */
   recent(limit = 10): WorkoutSummary[] {
+    return this.summaries('1 = 1', [], 'DESC', Math.max(1, Math.min(100, Math.floor(limit))))
+  }
+
+  /** Workouts from one date to another, both included, in the order they happened (the calendar, phase 5). */
+  between(from: string, to: string): WorkoutSummary[] {
+    const start = validDate(from)
+    const end = validDate(to)
+    if (end < start) throw new DomainError('VALIDATION', 'The end comes before the start')
+    if (daysBetween(start, end) > 62) throw new DomainError('VALIDATION', 'At most 63 days at a time')
+    return this.summaries('w.date BETWEEN ? AND ?', [start, end], 'ASC', 1000)
+  }
+
+  /**
+   * The weekly streak (W35): weeks in a row, Monday to Sunday, with at least WEEKLY_TARGET workouts (cardio on its
+   * own doesn't count). The week of `today` adds to the streak once it reaches the target and never breaks it,
+   * since it isn't over yet.
+   */
+  streak(today: string): WorkoutStreak {
+    const day = validDate(today)
+    const rows = this.ctx.db.prepare(`SELECT w.date FROM workouts w WHERE w.date <= ? AND ${IS_WORKOUT}`).pluck().all(day) as string[]
+    const perWeek = new Map<string, number>()
+    for (const date of rows) perWeek.set(mondayOf(date), (perWeek.get(mondayOf(date)) ?? 0) + 1)
+    const thisMonday = mondayOf(day)
+    const thisWeek = perWeek.get(thisMonday) ?? 0
+    let weeks = thisWeek >= WEEKLY_TARGET ? 1 : 0
+    for (let monday = addDays(thisMonday, -7); (perWeek.get(monday) ?? 0) >= WEEKLY_TARGET; monday = addDays(monday, -7)) weeks++
+    return { weeks, thisWeek, target: WEEKLY_TARGET }
+  }
+
+  private summaries(where: string, params: unknown[], order: 'ASC' | 'DESC', limit: number): WorkoutSummary[] {
     const rows = this.ctx.db
       .prepare(
-        `SELECT w.id, w.date, w.title, w.status, w.started_at, w.finished_at,
+        `SELECT w.id, w.date, w.title, w.status, w.started_at, w.finished_at, w.plan_day_id,
                 (SELECT COUNT(*) FROM workout_exercises we WHERE we.workout_id = w.id
                    AND (EXISTS (SELECT 1 FROM sets s WHERE s.workout_exercise_id = we.id) OR EXISTS (SELECT 1 FROM cardio_details c WHERE c.workout_exercise_id = we.id))) AS exercise_count,
-                (SELECT COUNT(*) FROM sets s JOIN workout_exercises we ON we.id = s.workout_exercise_id WHERE we.workout_id = w.id) AS set_count
-         FROM workouts w ORDER BY w.date DESC, w.started_at DESC, w.created_at DESC LIMIT ?`
+                (SELECT COUNT(*) FROM sets s JOIN workout_exercises we ON we.id = s.workout_exercise_id WHERE we.workout_id = w.id) AS set_count,
+                (SELECT COUNT(*) FROM workout_exercises we WHERE we.workout_id = w.id AND ${FROM_PLAN}) AS planned,
+                (SELECT COUNT(*) FROM workout_exercises we WHERE we.workout_id = w.id AND ${FROM_PLAN} AND we.status = 'done') AS planned_done,
+                (SELECT COUNT(*) FROM workout_exercises we WHERE we.workout_id = w.id AND we.status = 'skipped') AS skipped,
+                (SELECT COUNT(*) FROM workout_exercises we WHERE we.workout_id = w.id AND w.plan_day_id IS NOT NULL AND NOT ${FROM_PLAN}
+                   AND we.substitute_for IS NULL) AS added,
+                ${IS_WORKOUT} AS is_workout
+         FROM workouts w WHERE ${where} ORDER BY w.date ${order}, w.started_at ${order}, w.created_at ${order} LIMIT ?`
       )
-      .all(Math.max(1, Math.min(100, Math.floor(limit)))) as Array<WorkoutRow & { exercise_count: number; set_count: number }>
+      .all(...params, limit) as Array<
+      WorkoutRow & { exercise_count: number; set_count: number; planned: number; planned_done: number; skipped: number; added: number; is_workout: number }
+    >
     const cardio = this.ctx.db.prepare(
       `SELECT e.cardio_machine, c.* FROM cardio_details c JOIN workout_exercises we ON we.id = c.workout_exercise_id
        JOIN exercises e ON e.id = we.exercise_id WHERE we.workout_id = ? AND e.cardio_machine IS NOT NULL ORDER BY we.position`
@@ -236,8 +301,13 @@ export class WorkoutService {
       status: r.status,
       startedAt: r.started_at,
       finishedAt: r.finished_at,
+      kind: r.is_workout === 1 ? 'workout' : 'cardio',
       exerciseCount: r.exercise_count,
       setCount: r.set_count,
+      planned: r.plan_day_id === null ? null : r.planned,
+      plannedDone: r.planned_done,
+      skipped: r.skipped,
+      added: r.added,
       cardio: (cardio.all(r.id) as Array<CardioRow & { cardio_machine: CardioMachine }>).map((c) => ({ machine: c.cardio_machine, details: toCardio(c) }))
     }))
   }

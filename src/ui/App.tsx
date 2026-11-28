@@ -15,7 +15,7 @@ import { LibraryPage } from './screens/LibraryPage'
 import { MoreScreen } from './screens/MoreScreen'
 import { PlanScreen } from './screens/PlanScreen'
 import { PlanSheet } from './screens/PlanSheet'
-import { SoonScreen } from './screens/SoonScreen'
+import { ProgressScreen } from './screens/ProgressScreen'
 import { TodayScreen } from './screens/TodayScreen'
 import { WorkoutPage } from './screens/WorkoutPage'
 import { PickNameSheet, SetSheet, WorkoutDetailsSheet, WorkoutExercisesSheet, WorkoutTextSheet } from './screens/WorkoutSheets'
@@ -88,7 +88,7 @@ export function App() {
         {tab === 'today' && <TodayScreen version={version} openTab={openTab} navigate={push} onChanged={changed} />}
         {tab === 'plan' && <PlanScreen version={version} navigate={push} onChanged={changed} />}
         {tab === 'calendar' && <CalendarScreen version={version} navigate={push} />}
-        {tab === 'progress' && <SoonScreen title="Progress" text="Top weight, estimated one-rep max, volume and records for each exercise appear after your first logged workouts." />}
+        {tab === 'progress' && <ProgressScreen version={version} navigate={push} />}
         {tab === 'more' && <MoreScreen version={version} navigate={push} onChanged={changed} />}
       </div>
       <nav className="tab-bar" aria-label="Main">

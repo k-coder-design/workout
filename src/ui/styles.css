@@ -1047,6 +1047,7 @@ p {
 
 .field input,
 .field textarea,
+.field select,
 .link-draft input {
   width: 100%;
   min-height: 44px;
@@ -2001,4 +2002,166 @@ html[data-design='lines'] .cal-day.on .mark.workout {
 
 html[data-design='lines'] .cal-day.on .mark.cardio {
   border-color: var(--accent);
+}
+
+/* ——— Progress (phase 6, W36) ——— */
+
+.field select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 36px;
+  color: var(--ink);
+  font-weight: 700;
+  /* A small chevron, drawn in the muted text colour. */
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+
+.metric-card {
+  gap: 12px;
+}
+
+.focus .chips button {
+  border-color: rgba(26, 14, 6, 0.3);
+  color: var(--ink);
+}
+
+.focus .chips button.on {
+  background: rgba(255, 255, 255, 0.42);
+  border-color: transparent;
+  font-weight: 700;
+}
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hero-value {
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.line-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+
+.line-chart .grid {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+
+.line-chart .guide {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.line-chart .series {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* Markers sit on a ring of the block's background, so they stand clear of the line. */
+.line-chart .marker {
+  fill: var(--accent);
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 2;
+}
+
+.line-chart .marker.on {
+  stroke-width: 3;
+}
+
+.chart-axis {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-axis span:nth-child(2) {
+  text-align: center;
+}
+
+.chart-axis span:last-child {
+  text-align: right;
+}
+
+.chart-table summary {
+  padding: 8px 0 0;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.chart-table .list-row {
+  padding: 8px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.list-row.record {
+  align-items: center;
+}
+
+.record-value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.record-value b {
+  font-variant-numeric: tabular-nums;
+}
+
+.adherence p {
+  margin: 0;
+}
+
+.meter {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--grad-line);
+}
+
+html[data-design='lines'] .focus .chips button {
+  border-color: var(--line);
+  color: var(--ink-2);
+}
+
+html[data-design='lines'] .focus .chips button.on {
+  background: var(--segment);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+html[data-design='lines'] .line-chart .marker {
+  stroke: var(--card);
 }

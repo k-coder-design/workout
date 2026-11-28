@@ -2,6 +2,11 @@ import type {
   AppStatus,
   CardioInput,
   CardioMachine,
+  CardioPoint,
+  ExerciseProgress,
+  PersonalRecord,
+  PlanAdherence,
+  ProgressExercise,
   LastCardio,
   LogCardioInput,
   DayInput,
@@ -88,6 +93,14 @@ export interface ApiContract {
   'cardio.clear'(workoutExerciseId: string): Workout
   'cardio.last'(machine: CardioMachine): LastCardio | null
 
+  /** Progress (phase 6, W36): exercises with logged sets, the most recently done first. */
+  'progress.exercises'(): ProgressExercise[]
+  'progress.exercise'(exerciseId: string): ExerciseProgress
+  'progress.records'(limit?: number): PersonalRecord[]
+  /** Plan vs actual over the 28 days up to the phone's local date. */
+  'progress.adherence'(today: string): PlanAdherence
+  'progress.cardio'(machine: CardioMachine): CardioPoint[]
+
   /** A backup file of everything (W3); `today` is the phone's local date, remembered as the last backup. */
   'backup.create'(today: string): Promise<Uint8Array>
   /** Replaces everything with a backup file after checking it. */
@@ -111,7 +124,12 @@ const READ_METHODS: readonly ApiMethod[] = [
   'workouts.recent',
   'workouts.between',
   'workouts.streak',
-  'cardio.last'
+  'cardio.last',
+  'progress.exercises',
+  'progress.exercise',
+  'progress.records',
+  'progress.adherence',
+  'progress.cardio'
 ]
 
 /** Methods that change data: the Worker saves the database after each of them. */

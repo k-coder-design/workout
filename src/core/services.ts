@@ -4,6 +4,7 @@ import { CardioService } from './domain/cardio'
 import type { Context } from './domain/context'
 import { ExerciseService } from './domain/exercises'
 import { PlanService } from './domain/plans'
+import { ProgressService } from './domain/progress'
 import { SettingsService } from './domain/settings'
 import { WorkoutService } from './domain/workouts'
 
@@ -25,6 +26,7 @@ export function createHandlers(ctx: Context, app: AppControl): ApiHandlers {
   const plans = new PlanService(ctx)
   const workouts = new WorkoutService(ctx)
   const cardio = new CardioService(ctx)
+  const progress = new ProgressService(ctx)
   return {
     'app.status': () => app.status(),
     'settings.get': () => settings.get(),
@@ -80,6 +82,12 @@ export function createHandlers(ctx: Context, app: AppControl): ApiHandlers {
     'cardio.save': (id, input) => cardio.save(id, input),
     'cardio.clear': (id) => cardio.clear(id),
     'cardio.last': (machine) => cardio.last(machine),
+
+    'progress.exercises': () => progress.exercises(),
+    'progress.exercise': (id) => progress.exercise(id),
+    'progress.records': (limit) => progress.records(limit),
+    'progress.adherence': (today) => progress.adherence(today),
+    'progress.cardio': (machine) => progress.cardio(machine),
 
     'backup.create': (today) => (app.backup ? app.backup(today) : unavailable()),
     'backup.restore': (bytes) => (app.restore ? app.restore(bytes) : unavailable())

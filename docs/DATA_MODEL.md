@@ -222,23 +222,23 @@ Rules (W32): each machine has one library exercise, the oldest non-archived `car
 
 `settings(key TEXT PK, value TEXT)`: `first_opened_on`, `last_backup_on` (the day of the last saved backup); later the reminder. No theme: the app is dark only (W19); the `theme` key written by phase 0 is ignored.
 
-## Analytics (phase 6) — computed, never stored
+## Analytics (phase 6, W36) — computed, never stored
 
-Only **counted** sets with reps take part in the numbers; uncounted sets add to the set count only.
+Only **counted** sets of **finished** workouts take part; uncounted sets (warm-ups) and workouts in progress are left out. An exercise done twice in one workout counts as one workout.
 
 | Measure | How |
 | --- | --- |
 | Top weight | Heaviest `weight_kg` of a counted set in the workout. |
-| Estimated 1-rep max | Epley: weight × (1 + reps / 30), from sets of 1–12 reps; the best set of the workout. |
-| Volume | Σ weight × reps over counted sets. |
-| Best set at a weight | Most reps at a given weight — for "same weight, more reps" progress. |
-| Bodyweight / timed | Most reps / longest time per workout. |
-| Personal records | A new top weight, 1-rep max, or reps at a weight — marked in history and on the chart. |
-| Plan vs actual | Planned sets × reps × weight (snapshot) next to what was done; skipped exercises counted; unplanned (added) exercises listed as extra. |
-| Treadmill | Distance, time, average speed, pace (min/km), incline. |
+| Estimated 1-rep max | Epley: weight × (1 + reps / 30), from sets of 1–12 reps (1 rep = the weight); the best set of the workout. |
+| Volume | Σ weight × reps over counted sets with both. |
+| Best reps | Most reps at the workout's top weight; with no weight, most reps in a set. |
+| Bodyweight / timed | Best and total reps; longest and total time; added weight when there is one. |
+| Personal records | A top weight heavier than every earlier workout's, or more reps than ever at a weight lifted before (or heavier); for sets without weight, more reps than ever. A first workout sets none. Listed newest first. |
+| Plan vs actual | Over the 28 days up to today, in finished workouts of a plan day: planned sets (snapshot) and sets done towards them (each exercise up to its planned sets, warm-ups included); skipped exercises; exercises added (not swaps). |
+| Treadmill | Distance, time, average speed, incline. |
 | Bike / elliptical | Distance, time, average speed, level. |
-| Stairs | Floors (or steps) per minute, time, level. |
-| Body | Each measurement over time; change over 4 weeks and since the first entry. |
+| Stairs | Floors, time, level, steps. |
+| Body (phase 7) | Each measurement over time; change over 4 weeks and since the first entry. |
 
 ## Your notes in this model
 

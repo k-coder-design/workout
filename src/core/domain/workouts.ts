@@ -34,7 +34,7 @@ const IS_WORKOUT = `(EXISTS (SELECT 1 FROM workout_exercises we JOIN sets s ON s
   OR NOT EXISTS (SELECT 1 FROM workout_exercises we JOIN cardio_details c ON c.workout_exercise_id = we.id WHERE we.workout_id = w.id))`
 
 /** An exercise of a planned workout that came from the plan (not added, not a swap). SQL on `workout_exercises we`. */
-const FROM_PLAN = `(we.substitute_for IS NULL AND (we.plan_item_id IS NOT NULL OR we.planned_sets IS NOT NULL OR we.planned_reps_min IS NOT NULL
+export const FROM_PLAN = `(we.substitute_for IS NULL AND (we.plan_item_id IS NOT NULL OR we.planned_sets IS NOT NULL OR we.planned_reps_min IS NOT NULL
   OR we.planned_weight_kg IS NOT NULL OR we.planned_duration_s IS NOT NULL))`
 
 const epochDay = (date: string): number => {
@@ -43,7 +43,7 @@ const epochDay = (date: string): number => {
 }
 const fromEpochDay = (n: number): string => new Date(n * 86_400_000).toISOString().slice(0, 10)
 const daysBetween = (from: string, to: string): number => epochDay(to) - epochDay(from)
-const addDays = (date: string, days: number): string => fromEpochDay(epochDay(date) + days)
+export const addDays = (date: string, days: number): string => fromEpochDay(epochDay(date) + days)
 /** The Monday of a date's week (weeks start on Monday). Day 0 of the epoch, 1970-01-01, was a Thursday. */
 export const mondayOf = (date: string): string => {
   const n = epochDay(date)

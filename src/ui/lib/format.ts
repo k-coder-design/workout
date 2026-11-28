@@ -218,3 +218,9 @@ export function workoutLine(w: WorkoutSummary): string {
   for (const c of w.cardio) parts.push(`${MACHINE_SHORT[c.machine]} ${cardioLine(c.details)}`)
   return parts.join(' · ')
 }
+
+/** Whole days from one YYYY-MM-DD to another. */
+export const daysBetween = (from: string, to: string): number => epochDay(to) - epochDay(from)
+
+/** "+5 kg", "−2.5 kg", "±0 kg" for a change shown by `show`. */
+export const signed = (delta: number, show: (v: number) => string): string => (delta > 0 ? `+${show(delta)}` : delta < 0 ? `−${show(-delta)}` : `±${show(0)}`)

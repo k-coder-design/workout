@@ -289,6 +289,71 @@ export interface WorkoutInput {
   comment: string | null
 }
 
+/** An exercise with logged sets, for the Progress picker (phase 6). */
+export interface ProgressExercise {
+  exercise: ExerciseSummary
+  /** Finished workouts with counted sets of it. */
+  sessions: number
+  lastDate: string
+}
+
+/**
+ * One finished workout's numbers for an exercise (W36). Counted sets only; null when the kind has no such number
+ * (no weight logged, or no timed sets).
+ */
+export interface ProgressPoint {
+  workoutId: string
+  date: string
+  /** The heaviest set (total kg; bodyweight: added kg). */
+  topWeightKg: number | null
+  /** The most reps at the top weight; for sets without weight, the most reps. */
+  bestReps: number | null
+  /** Estimated 1-rep max, Epley: weight × (1 + reps / 30), from sets of 1–12 reps. */
+  e1rmKg: number | null
+  /** Weight × reps over the counted sets. */
+  volumeKg: number | null
+  totalReps: number | null
+  longestS: number | null
+  totalS: number | null
+  sets: number
+}
+
+export interface ExerciseProgress {
+  exercise: ExerciseSummary
+  /** Oldest first. */
+  points: ProgressPoint[]
+}
+
+/** A new best (W36): a heavier top weight than ever before, or more reps at a weight done before. */
+export interface PersonalRecord {
+  exercise: ExerciseSummary
+  workoutId: string
+  date: string
+  type: 'weight' | 'reps'
+  weightKg: number | null
+  reps: number | null
+}
+
+/** Plan vs actual over the last 28 days up to a day (W36). */
+export interface PlanAdherence {
+  from: string
+  to: string
+  plannedSets: number
+  /** Sets done towards them: each planned exercise counts up to its planned sets. */
+  doneSets: number
+  skipped: number
+  added: number
+  /** Planned workouts in the window. */
+  workouts: number
+}
+
+/** One cardio session for the trends (oldest first). */
+export interface CardioPoint {
+  workoutId: string
+  date: string
+  details: CardioDetails
+}
+
 export type ErrorCode = 'VALIDATION' | 'NOT_FOUND' | 'INTERNAL' | 'STORAGE' | 'MISSING'
 
 export interface AppError {

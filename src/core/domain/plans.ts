@@ -2,7 +2,8 @@ import type { CardioMachine, DayInput, ExerciseKind, ItemInput, MuscleGroup, Pla
 import type { Context } from './context'
 import { DomainError } from './errors'
 import { toSummary } from './exercises'
-import { cleanText, requiredName } from './text'
+import { ExerciseService } from './exercises'
+import { cleanText, requiredName, searchKey } from './text'
 
 const MAX_DAYS = 14
 const MAX_ITEMS = 40
@@ -23,6 +24,9 @@ interface ItemRow {
   ex_group: MuscleGroup | null
   ex_archived: number
 }
+
+/** The name a plan gets when the first day is added without making a plan first. */
+export const DEFAULT_PLAN_NAME = 'My plan'
 
 const NO_TARGETS: Targets = { sets: null, repsMin: null, repsMax: null, weightKg: null, durationS: null }
 
@@ -127,11 +131,12 @@ export class PlanService {
     })()
   }
 
+  /** A blank name becomes "Day N" — the day can be named later. */
   addDay(planId: string, input: DayInput): Plan {
     this.get(planId)
     const count = this.ctx.db.prepare('SELECT COUNT(*) FROM plan_days WHERE plan_id = ?').pluck().get(planId) as number
     if (count >= MAX_DAYS) throw new DomainError('VALIDATION', `A plan has at most ${MAX_DAYS} days`)
-    const name = requiredName(input?.name, 'Day name', 80)
+    const name = dayName(input?.name, count + 1)
     const note = cleanText(input?.note, 'Note', 2000)
     this.ctx.db
       .prepare('INSERT INTO plan_days (id, plan_id, position, name, note) VALUES (?, ?, ?, ?, ?)')
@@ -139,9 +144,19 @@ export class PlanService {
     return this.touch(planId)
   }
 
+  /** Adds a day to the active plan; with no plan yet, first makes one called "My plan" (W23). */
+  addDayToActive(input: DayInput): Plan {
+    return this.ctx.db.transaction(() => {
+      const active = this.ctx.db.prepare('SELECT id FROM plans WHERE is_active = 1').pluck().get() as string | undefined
+      const planId = active ?? this.create({ name: DEFAULT_PLAN_NAME, note: null }).id
+      return this.addDay(planId, input)
+    })()
+  }
+
   updateDay(dayId: string, input: DayInput): Plan {
     const planId = this.planOfDay(dayId)
-    const name = requiredName(input?.name, 'Day name', 80)
+    const position = this.ctx.db.prepare('SELECT position FROM plan_days WHERE id = ?').pluck().get(dayId) as number
+    const name = dayName(input?.name, position + 1)
     const note = cleanText(input?.note, 'Note', 2000)
     this.ctx.db.prepare('UPDATE plan_days SET name = ?, note = ? WHERE id = ?').run(name, note, dayId)
     return this.touch(planId)
@@ -181,6 +196,25 @@ export class PlanService {
       )
       .run(this.ctx.newId(), dayId, exerciseId, count, t.sets, t.repsMin, t.repsMax, t.weightKg, t.durationS, cleanText(input.note, 'Note', 500))
     return this.touch(planId)
+  }
+
+  /**
+   * Adds an exercise to a day by its name (W23): the library exercise with that name (ignoring case and ё),
+   * or a new one logged by weight, created on the spot.
+   */
+  addItemByName(dayId: string, name: string): Plan {
+    this.planOfDay(dayId)
+    const clean = requiredName(name, 'Exercise name', 120)
+    return this.ctx.db.transaction(() => {
+      const existing = this.ctx.db
+        .prepare('SELECT id FROM exercises WHERE search_key = ? AND archived = 0')
+        .pluck()
+        .get(searchKey(clean)) as string | undefined
+      const exerciseId =
+        existing ??
+        new ExerciseService(this.ctx).create({ name: clean, kind: 'weight', cardioMachine: null, muscleGroup: null, description: null, links: [] }).id
+      return this.addItem(dayId, exerciseId)
+    })()
   }
 
   updateItem(itemId: string, input: ItemInput): Plan {
@@ -277,6 +311,10 @@ function toItem(row: ItemRow): PlanItem {
  */
 function nextDay(days: PlanDay[]): string | null {
   return days[0]?.id ?? null
+}
+
+function dayName(value: string | undefined, number: number): string {
+  return cleanText(typeof value === 'string' ? value.replace(/\s+/g, ' ') : value, 'Day name', 80) ?? `Day ${number}`
 }
 
 /** Checks optional targets; one reps number means an exact count (min = max). */

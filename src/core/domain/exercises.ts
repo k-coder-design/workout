@@ -107,6 +107,19 @@ export class ExerciseService {
     return this.get(id)
   }
 
+  /** Changes only how sets are logged, e.g. "Per side × 2" on the plan's exercise sheet (W23). Same rules as update. */
+  setKind(id: string, kind: ExerciseKind): Exercise {
+    const e = this.get(id)
+    return this.update(id, {
+      name: e.name,
+      kind,
+      cardioMachine: kind === 'cardio' ? e.cardioMachine : null,
+      muscleGroup: e.muscleGroup,
+      description: e.description,
+      links: e.links
+    })
+  }
+
   /** Archived exercises leave the library and pickers; plans and history keep them. */
   setArchived(id: string, archived: boolean): Exercise {
     const existing = this.row(id)

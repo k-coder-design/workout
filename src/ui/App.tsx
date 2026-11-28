@@ -3,13 +3,13 @@ import { rememberTab, tabAfterUpdate } from '../offline'
 import { Icon, type IconName } from './components/Icon'
 import { errorText } from './components/controls'
 import { api, ApiError } from './lib/client'
-import type { Overlay, PlanSection, Tab } from './navigation'
+import type { Overlay, Tab } from './navigation'
 import { DaySheet } from './screens/DaySheet'
 import { ExerciseForm } from './screens/ExerciseForm'
 import { ExercisePage } from './screens/ExercisePage'
 import { ItemSheet } from './screens/ItemSheet'
+import { LibraryPage } from './screens/LibraryPage'
 import { MoreScreen } from './screens/MoreScreen'
-import { PickExercise } from './screens/PickExercise'
 import { PlanScreen } from './screens/PlanScreen'
 import { PlanSheet } from './screens/PlanSheet'
 import { SoonScreen } from './screens/SoonScreen'
@@ -39,7 +39,6 @@ export function App() {
     return TABS.some((t) => t.tab === resumed) ? (resumed as Tab) : 'today'
   })
   useEffect(() => rememberTab(tab), [tab])
-  const [planSection, setPlanSection] = useState<PlanSection>('plan')
   const [stack, setStack] = useState<Overlay[]>([])
   // Bumped after every change, so open screens reload their data.
   const [version, setVersion] = useState(0)
@@ -47,9 +46,8 @@ export function App() {
   const changed = useCallback(() => setVersion((v) => v + 1), [])
   const push = useCallback((overlay: Overlay) => setStack((s) => [...s, overlay]), [])
   const pop = useCallback(() => setStack((s) => s.slice(0, -1)), [])
-  const openTab = useCallback((next: Tab, section?: PlanSection) => {
+  const openTab = useCallback((next: Tab) => {
     setTab(next)
-    if (section) setPlanSection(section)
     setStack([])
   }, [])
 
@@ -67,10 +65,10 @@ export function App() {
     <main className="app">
       <div className="tab-content">
         {tab === 'today' && <TodayScreen version={version} openTab={openTab} />}
-        {tab === 'plan' && <PlanScreen version={version} section={planSection} onSection={setPlanSection} navigate={push} onChanged={changed} />}
+        {tab === 'plan' && <PlanScreen version={version} navigate={push} onChanged={changed} />}
         {tab === 'calendar' && <SoonScreen title="Calendar" text="A month of workouts and cardio, with a streak and workouts per week, arrives once workouts can be logged." />}
         {tab === 'progress' && <SoonScreen title="Progress" text="Top weight, estimated one-rep max, volume and records for each exercise appear after your first logged workouts." />}
-        {tab === 'more' && <MoreScreen version={version} openTab={openTab} />}
+        {tab === 'more' && <MoreScreen version={version} navigate={push} />}
       </div>
       <nav className="tab-bar" aria-label="Main">
         {TABS.map((t) => (
@@ -104,8 +102,8 @@ function OverlayView({ overlay, version, push, pop, changed }: { overlay: Overla
           }}
         />
       )
-    case 'pickExercise':
-      return <PickExercise dayId={overlay.dayId} dayName={overlay.dayName} navigate={push} onClose={pop} onChanged={changed} />
+    case 'library':
+      return <LibraryPage back={overlay.back} version={version} navigate={push} onBack={pop} />
     case 'item':
       return <ItemSheet planId={overlay.planId} itemId={overlay.itemId} navigate={push} onClose={pop} onChanged={changed} />
     case 'day':

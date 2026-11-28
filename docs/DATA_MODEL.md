@@ -107,6 +107,8 @@ No photos or videos (W10).
 
 **Changing a plan never changes past workouts** (W4): a workout copies what was planned when it starts (`planned_*` columns below), so editing, reordering or deleting plan items affects only future workouts.
 
+**Quick building** (W23, no schema change): adding a day to the active plan when there is none first creates a plan called "My plan"; an empty day name is stored as "Day N" (its place when named); adding an exercise to a day by name uses the non-archived library exercise with the same `search_key`, or creates one with kind `weight`.
+
 **Next day** (W4): the active plan's day after the day of its latest workout, by `position`, wrapping from the last to the first. With no workout from this plan yet, day #1. You can always pick another day or start an empty workout. Until workouts exist (phase 3) it is always day #1.
 
 Rules the domain layer enforces (W22): library names are unique among non-archived exercises by `search_key`; an exercise referenced by `plan_items` can be archived but not deleted; an archived exercise cannot be added to a plan; deleting the active plan activates the oldest remaining one.

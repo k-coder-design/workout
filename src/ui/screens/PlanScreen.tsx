@@ -1,167 +1,263 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Plan, PlanDay } from '../../shared/types'
 import { Icon } from '../components/Icon'
-import { ErrorNote, Segmented, useAction, useLoad } from '../components/controls'
+import { ErrorNote, useAction, useLoad } from '../components/controls'
 import { api } from '../lib/client'
-import { plural, targetText } from '../lib/format'
-import type { Navigate, PlanSection } from '../navigation'
-import { LibraryList } from './LibraryList'
+import { hasTargets, plural, targetText } from '../lib/format'
+import type { Navigate } from '../navigation'
 
-const SECTIONS = [
-  { value: 'plan', label: 'Plan' },
-  { value: 'library', label: 'Exercise library' }
-] as const
+const HINT_KEY = 'workout.planHintHidden'
+const MAX_DAYS = 14
 
-/** The Plan tab: the active plan's days in order (W4), or the exercise library. */
-export function PlanScreen({
-  version,
-  section,
-  onSection,
-  navigate,
-  onChanged
-}: {
-  version: number
-  section: PlanSection
-  onSection: (section: PlanSection) => void
-  navigate: Navigate
-  onChanged: () => void
-}) {
+function hintWasHidden(): boolean {
+  try {
+    return localStorage.getItem(HINT_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+/** A day still called "Day N" shows an empty name field, so the label isn't repeated. */
+const shownName = (day: PlanDay): string => (day.name === `Day ${day.number}` ? '' : day.name)
+
+/**
+ * The Plan tab (W23): the active plan on one screen. Days are always open; an exercise is added by typing its
+ * name into the day, and its targets are set by tapping it.
+ */
+export function PlanScreen({ version, navigate, onChanged }: { version: number; navigate: Navigate; onChanged: () => void }) {
+  const { data: plan, error } = useLoad(() => api('plans.active'), [version])
+  const [menu, setMenu] = useState(false)
+  const [hint, setHint] = useState(() => !hintWasHidden())
+  const [focusDay, setFocusDay] = useState<string | null>(null)
+  const add = useAction()
+
+  const addDay = () =>
+    void add
+      .run(async () => {
+        const next = await api('plans.addDayToActive', { name: '', note: null })
+        setFocusDay(next.days[next.days.length - 1]?.id ?? null)
+      })
+      .then((ok) => ok && onChanged())
+  const hideHint = () => {
+    setHint(false)
+    try {
+      localStorage.setItem(HINT_KEY, '1')
+    } catch {
+      // Private mode: the tip simply shows again next time.
+    }
+  }
+
+  if (error) {
+    return (
+      <div className="screen">
+        <h1>My plan</h1>
+        <ErrorNote error={error} />
+      </div>
+    )
+  }
+  if (plan === undefined) return <div className="screen" />
+
+  const days = plan?.days ?? []
   return (
     <div className="screen">
       <div className="title-row">
-        <h1>Plan</h1>
-        {section === 'library' && (
-          <button type="button" className="button small" onClick={() => navigate({ type: 'exerciseForm', id: null })}>
-            + New exercise
-          </button>
+        <div className="title-block">
+          <h1>{plan?.name ?? 'My plan'}</h1>
+          <p className="muted small">{days.length === 0 ? 'Empty — start with Day 1' : `${plural(days.length, 'day')}, done in turn`}</p>
+        </div>
+        {plan && (
+          <div className="menu-wrap">
+            <button type="button" className="icon-button" aria-label="Plan menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
+              <Icon name="more" size={22} strokeWidth={3} />
+            </button>
+            {menu && (
+              <>
+                <div className="menu-backdrop" onClick={() => setMenu(false)} />
+                <div className="menu" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenu(false)
+                      navigate({ type: 'plan', planId: plan.id })
+                    }}
+                  >
+                    Rename, switch or start a plan
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenu(false)
+                      navigate({ type: 'library', back: 'Plan' })
+                    }}
+                  >
+                    Exercise library
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         )}
       </div>
-      <Segmented options={SECTIONS} value={section} onChange={(value) => value && onSection(value)} label="Section" />
-      {section === 'plan' ? <ActivePlan version={version} navigate={navigate} onChanged={onChanged} /> : <LibraryList version={version} navigate={navigate} />}
+
+      {days.length === 0 ? (
+        <section className="card start">
+          <h2>Make your plan in two steps</h2>
+          <div className="start-step">
+            <span className="step-no">1</span>
+            <p>
+              <b>Add a day</b> — one for each workout you rotate, like “Top + body” and “Legs”.
+            </p>
+          </div>
+          <div className="start-step">
+            <span className="step-no">2</span>
+            <p>
+              <b>Add exercises to the day</b> — type a name and press Add. Weights can wait.
+            </p>
+          </div>
+          <button type="button" className="button primary wide" disabled={add.busy} onClick={addDay}>
+            + Add Day 1
+          </button>
+        </section>
+      ) : (
+        hint && (
+          <section className="tip">
+            <div>
+              <b>How your plan works</b>
+              <p>
+                Day 1 → Day 2 → Day 1 again. <b>Today</b> offers the next day. Tap an exercise to set weight, sets and reps. Everything saves as you go.
+              </p>
+            </div>
+            <button type="button" className="link strong" onClick={hideHint}>
+              Got it
+            </button>
+          </section>
+        )
+      )}
+
+      {plan &&
+        days.map((day) => (
+          <DayCard key={day.id} plan={plan} day={day} autoFocus={day.id === focusDay} navigate={navigate} onChanged={onChanged} />
+        ))}
+
+      {days.length > 0 && (
+        <button type="button" className="button dashed" disabled={add.busy || days.length >= MAX_DAYS} onClick={addDay}>
+          + Add Day {days.length + 1}
+        </button>
+      )}
+      <ErrorNote error={add.error} />
     </div>
   )
 }
 
-function ActivePlan({ version, navigate, onChanged }: { version: number; navigate: Navigate; onChanged: () => void }) {
-  const { data: plan, error } = useLoad(() => api('plans.active'), [version])
-  const [open, setOpen] = useState<Record<string, boolean>>({})
+function DayCard({ plan, day, autoFocus, navigate, onChanged }: { plan: Plan; day: PlanDay; autoFocus: boolean; navigate: Navigate; onChanged: () => void }) {
+  const [name, setName] = useState(shownName(day))
+  const rename = useAction()
+  useEffect(() => setName(shownName(day)), [day])
 
-  if (error) return <ErrorNote error={error} />
-  if (plan === undefined) return null
-  if (plan === null) {
-    return (
-      <section className="card empty">
-        <h2>No plan yet</h2>
-        <p className="muted">
-          A plan is a few workout days done in order — Day 1, Day 2, then Day 1 again. Today will suggest the next one.
-        </p>
-        <button type="button" className="button primary" onClick={() => navigate({ type: 'plan', planId: null })}>
-          Create a plan
-        </button>
-      </section>
-    )
+  const saveName = () => {
+    if (name.trim() === shownName(day)) return
+    void rename.run(() => api('plans.updateDay', day.id, { name, note: day.note })).then((ok) => ok && onChanged())
   }
 
-  const isOpen = (day: PlanDay) => open[day.id] ?? day.id === plan.nextDayId
   return (
-    <>
-      <section className="card plan-head">
-        <div>
-          <span className="plan-name-row">
-            <span className="plan-name">{plan.name}</span>
-            <span className="badge soft">Active</span>
-          </span>
-          <span className="muted small">
-            {plan.days.length === 0 ? 'No days yet' : `${plural(plan.days.length, 'day')} · done in order, then again from Day 1`}
-          </span>
-        </div>
-        <button type="button" className="button" onClick={() => navigate({ type: 'plan', planId: plan.id })}>
-          Edit
+    <section className="card day">
+      <div className="day-top">
+        <span className="day-label-row">
+          <span className="label">Day {day.number}</span>
+          {day.id === plan.nextDayId && plan.days.length > 1 && <span className="badge accent">Next</span>}
+        </span>
+        <button type="button" className="icon-button quiet" aria-label={`Day ${day.number} options`} onClick={() => navigate({ type: 'day', planId: plan.id, dayId: day.id })}>
+          <Icon name="more" size={20} strokeWidth={3} />
         </button>
-      </section>
-      {plan.note && <p className="muted plan-note">{plan.note}</p>}
-
-      {plan.days.map((day, index) => (
-        <DayCard
-          key={day.id}
-          plan={plan}
-          day={day}
-          index={index}
-          open={isOpen(day)}
-          onToggle={() => setOpen((o) => ({ ...o, [day.id]: !isOpen(day) }))}
-          navigate={navigate}
-          onChanged={onChanged}
+      </div>
+      <label className="day-name-field">
+        <span className="visually-hidden">Name of day {day.number}</span>
+        <input
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          onBlur={saveName}
+          onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+          placeholder="Name it, e.g. Top + body"
+          maxLength={80}
+          enterKeyHint="done"
+          autoFocus={autoFocus}
         />
+      </label>
+      <ErrorNote error={rename.error} />
+      {day.items.map((item) => (
+        <button key={item.id} type="button" className="item-row" onClick={() => navigate({ type: 'item', planId: plan.id, itemId: item.id })}>
+          <span className={`item-name ${item.exercise.archived ? 'archived' : ''}`}>{item.exercise.name}</span>
+          {hasTargets(item.targets) ? (
+            <span className="item-target">{targetText(item.targets, item.exercise.kind)}</span>
+          ) : (
+            <span className="item-target muted">Set weight ›</span>
+          )}
+        </button>
       ))}
-      <button type="button" className="button dashed" onClick={() => navigate({ type: 'day', planId: plan.id, dayId: null })}>
-        + Add day
-      </button>
-    </>
+      <AddExercise day={day} onChanged={onChanged} />
+    </section>
   )
 }
 
-function DayCard({
-  plan,
-  day,
-  index,
-  open,
-  onToggle,
-  navigate,
-  onChanged
-}: {
-  plan: Plan
-  day: PlanDay
-  index: number
-  open: boolean
-  onToggle: () => void
-  navigate: Navigate
-  onChanged: () => void
-}) {
-  const move = useAction()
-  const moveDay = (to: number) => void move.run(() => api('plans.moveDay', day.id, to)).then((ok) => ok && onChanged())
+/** "Exercise name" + Add: an exercise from the library or a new one (W23); names used before show as chips. */
+function AddExercise({ day, onChanged }: { day: PlanDay; onChanged: () => void }) {
+  const [text, setText] = useState('')
+  const input = useRef<HTMLInputElement>(null)
+  const { data: found } = useLoad(() => (text.trim() === '' ? Promise.resolve([]) : api('exercises.list', { text })), [text])
+  const add = useAction()
+  const inDay = new Set(day.items.map((i) => i.exercise.id))
+  const chips = (found ?? []).filter((e) => !inDay.has(e.id)).slice(0, 4)
+
+  const submit = (name: string) => {
+    if (name.trim() === '') return
+    void add.run(() => api('plans.addItemByName', day.id, name)).then((ok) => {
+      if (!ok) return
+      setText('')
+      onChanged()
+      input.current?.focus()
+    })
+  }
+
   return (
-    <section className="card day">
-      <button type="button" className="day-head" aria-expanded={open} onClick={onToggle}>
-        <span className="day-text">
-          <span className="day-label-row">
-            <span className="label">Day {day.number}</span>
-            {day.id === plan.nextDayId && plan.days.length > 1 && <span className="badge accent">Next</span>}
-          </span>
-          <span className="day-name">{day.name}</span>
-          <span className="muted small">{day.items.length === 0 ? 'No exercises yet' : plural(day.items.length, 'exercise')}</span>
-        </span>
-        <span className={`chevron ${open ? 'open' : ''}`}>
-          <Icon name="down" size={20} />
-        </span>
-      </button>
-      {open && (
-        <div className="day-body">
-          {day.note && <p className="muted small day-note">{day.note}</p>}
-          {day.items.map((item) => (
-            <button key={item.id} type="button" className="item-row" onClick={() => navigate({ type: 'item', planId: plan.id, itemId: item.id })}>
-              <span className={`item-name ${item.exercise.archived ? 'archived' : ''}`}>{item.exercise.name}</span>
-              <span className={`item-target ${item.targets.sets === null && item.targets.repsMin === null && item.targets.weightKg === null && item.targets.durationS === null ? 'muted' : ''}`}>
-                {targetText(item.targets, item.exercise.kind)}
-              </span>
+    <div className="add-exercise">
+      <form
+        className="add-row"
+        onSubmit={(event) => {
+          event.preventDefault()
+          submit(text)
+        }}
+      >
+        <label className="add-field">
+          <span className="visually-hidden">Add an exercise to day {day.number}</span>
+          <input
+            ref={input}
+            value={text}
+            onChange={(event) => {
+              setText(event.target.value)
+              add.clear()
+            }}
+            placeholder="Exercise name"
+            maxLength={120}
+            autoComplete="off"
+            enterKeyHint="done"
+          />
+        </label>
+        <button type="submit" className={`button ${text.trim() ? 'primary' : ''}`} disabled={text.trim() === '' || add.busy}>
+          Add
+        </button>
+      </form>
+      {chips.length > 0 && (
+        <div className="suggestions" aria-label="Exercises you have">
+          {chips.map((exercise) => (
+            <button key={exercise.id} type="button" disabled={add.busy} onClick={() => submit(exercise.name)}>
+              {exercise.name}
             </button>
           ))}
-          <button type="button" className="link add" onClick={() => navigate({ type: 'pickExercise', dayId: day.id, dayName: day.name })}>
-            + Add exercise
-          </button>
-          <div className="day-tools">
-            <button type="button" className="link" onClick={() => navigate({ type: 'day', planId: plan.id, dayId: day.id })}>
-              Rename
-            </button>
-            <button type="button" className="link" disabled={index === 0 || move.busy} onClick={() => moveDay(index - 1)}>
-              Move up
-            </button>
-            <button type="button" className="link" disabled={index === plan.days.length - 1 || move.busy} onClick={() => moveDay(index + 1)}>
-              Move down
-            </button>
-          </div>
-          <ErrorNote error={move.error} />
         </div>
       )}
-    </section>
+      <ErrorNote error={add.error} />
+    </div>
   )
 }

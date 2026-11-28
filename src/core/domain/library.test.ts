@@ -187,6 +187,43 @@ describe('plans', () => {
   })
 })
 
+describe('quick plan building (W23)', () => {
+  it('adding the first day makes "My plan"; a blank day name becomes "Day N"', () => {
+    const a = api()
+    expect(a['plans.active']()).toBeNull()
+    const plan = a['plans.addDayToActive']({ name: '  ', note: null })
+    expect(plan.name).toBe('My plan')
+    expect(plan.isActive).toBe(true)
+    const two = a['plans.addDayToActive']({ name: 'Legs', note: null })
+    expect(two.id).toBe(plan.id)
+    expect(two.days.map((d) => d.name)).toEqual(['Day 1', 'Legs'])
+    const renamed = a['plans.updateDay'](two.days[1]!.id, { name: '', note: null })
+    expect(renamed.days[1]!.name).toBe('Day 2')
+    expect(a['plans.list']()).toHaveLength(1)
+  })
+
+  it('adds an exercise by name: reuses the library one, or creates a weight exercise', () => {
+    const a = api()
+    const press = a['exercises.create'](exercise('Жим лёжа', { kind: 'plates' }))
+    const dayId = a['plans.addDayToActive']({ name: 'TOP', note: null }).days[0]!.id
+
+    let plan = a['plans.addItemByName'](dayId, '  жим   ЛЕЖА ')
+    expect(plan.days[0]!.items[0]!.exercise.id).toBe(press.id)
+    plan = a['plans.addItemByName'](dayId, 'Face pull')
+    expect(plan.days[0]!.items[1]!.exercise).toMatchObject({ name: 'Face pull', kind: 'weight' })
+    expect(a['exercises.list']()).toHaveLength(2)
+    expect(() => a['plans.addItemByName'](dayId, '   ')).toThrow(/required/)
+  })
+
+  it('switches how an exercise is logged and keeps the rest', () => {
+    const a = api()
+    const squat = a['exercises.create'](exercise('Squats in Smith', { muscleGroup: 'legs', description: 'Feet forward' }))
+    const plates = a['exercises.setKind'](squat.id, 'plates')
+    expect(plates).toMatchObject({ kind: 'plates', muscleGroup: 'legs', description: 'Feet forward' })
+    expect(() => a['exercises.setKind'](squat.id, 'cardio')).toThrow(/machine/)
+  })
+})
+
 describe('migrations', () => {
   it('running them again changes nothing', () => {
     const memory = openTestMemory()

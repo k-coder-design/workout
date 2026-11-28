@@ -3,10 +3,10 @@ import { Icon } from '../components/Icon'
 import { useLoad } from '../components/controls'
 import { api } from '../lib/client'
 import { plural } from '../lib/format'
-import type { PlanSection, Tab } from '../navigation'
+import type { Navigate } from '../navigation'
 
 /** More: the library, backups (phase 3), units and the version. */
-export function MoreScreen({ version, openTab }: { version: number; openTab: (tab: Tab, section?: PlanSection) => void }) {
+export function MoreScreen({ version, navigate }: { version: number; navigate: Navigate }) {
   const { data: exercises } = useLoad(() => api('exercises.list'), [version])
   const { data: status } = useLoad(() => api('app.status'), [version])
 
@@ -14,7 +14,7 @@ export function MoreScreen({ version, openTab }: { version: number; openTab: (ta
     <div className="screen">
       <h1>More</h1>
       <section className="card list">
-        <button type="button" className="list-row" onClick={() => openTab('plan', 'library')}>
+        <button type="button" className="list-row" onClick={() => navigate({ type: 'library', back: 'More' })}>
           <span className="row-text">
             <span className="list-name">Exercise library</span>
             <span className="muted small">{exercises ? plural(exercises.length, 'exercise') : ' '}</span>

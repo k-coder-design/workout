@@ -18,6 +18,7 @@ export function createHandlers(ctx: Context, app: { status(): AppStatus }): ApiH
     'exercises.get': (id) => exercises.get(id),
     'exercises.create': (input) => exercises.create(input),
     'exercises.update': (id, input) => exercises.update(id, input),
+    'exercises.setKind': (id, kind) => exercises.setKind(id, kind),
     'exercises.setArchived': (id, archived) => exercises.setArchived(id, archived),
     'exercises.delete': (id) => exercises.delete(id),
 
@@ -29,10 +30,12 @@ export function createHandlers(ctx: Context, app: { status(): AppStatus }): ApiH
     'plans.setActive': (id) => plans.setActive(id),
     'plans.delete': (id) => plans.delete(id),
     'plans.addDay': (planId, input) => plans.addDay(planId, input),
+    'plans.addDayToActive': (input) => plans.addDayToActive(input),
     'plans.updateDay': (dayId, input) => plans.updateDay(dayId, input),
     'plans.moveDay': (dayId, toIndex) => plans.moveDay(dayId, toIndex),
     'plans.deleteDay': (dayId) => plans.deleteDay(dayId),
     'plans.addItem': (dayId, exerciseId, input) => plans.addItem(dayId, exerciseId, input),
+    'plans.addItemByName': (dayId, name) => plans.addItemByName(dayId, name),
     'plans.updateItem': (itemId, input) => plans.updateItem(itemId, input),
     'plans.moveItem': (itemId, toIndex) => plans.moveItem(itemId, toIndex),
     'plans.deleteItem': (itemId) => plans.deleteItem(itemId)

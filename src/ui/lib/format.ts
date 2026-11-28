@@ -49,6 +49,8 @@ export function duration(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 }
 
+export const hasTargets = (t: Targets): boolean => t.sets !== null || t.repsMin !== null || t.weightKg !== null || t.durationS !== null
+
 /** "3 × 8–10 · 12.5 kg", "7.5 × 2 kg" for plates (W9), "No target" when nothing is set. */
 export function targetText(targets: Targets, kind: ExerciseKind): string {
   const parts: string[] = []

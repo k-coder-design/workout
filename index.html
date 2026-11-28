@@ -3,18 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#f2f2f0" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#141516" media="(prefers-color-scheme: dark)" />
+    <!-- Dark only (W19). -->
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#131416" />
     <!-- Personal app: keep it out of search engines. -->
     <meta name="robots" content="noindex, nofollow" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="Workouts" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Workout" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <link rel="manifest" href="./manifest.webmanifest" />
-    <!-- App icons arrive with the design (phase 1). -->
-    <title>Workout tracker</title>
+    <!-- Icons from build/icon.svg (swift scripts/render-icons.swift). iOS caches them by URL: a new icon needs new names. -->
+    <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon-a.png" />
+    <link rel="icon" type="image/png" href="./icons/icon-192-a.png" />
+    <title>Workout</title>
   </head>
   <body>
     <div id="root"></div>

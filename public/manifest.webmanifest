@@ -1,11 +1,15 @@
 {
-  "name": "Workout tracker",
-  "short_name": "Workouts",
+  "name": "Workout",
+  "short_name": "Workout",
   "description": "A personal workout log.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#141516",
-  "theme_color": "#f2f2f0",
-  "icons": []
+  "background_color": "#131416",
+  "theme_color": "#131416",
+  "icons": [
+    { "src": "icons/icon-192-a.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512-a.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/apple-touch-icon-a.png", "sizes": "180x180", "type": "image/png" }
+  ]
 }

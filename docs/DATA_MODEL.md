@@ -132,7 +132,7 @@ No photos or videos (W10).
 | workout_id | TEXT NOT NULL → workouts ON DELETE CASCADE | |
 | exercise_id | TEXT NOT NULL → exercises | |
 | position | INTEGER NOT NULL | |
-| plan_item_id | TEXT → plan_items ON DELETE SET NULL | Where it came from; NULL if added during the workout. |
+| plan_item_id | TEXT → plan_items ON DELETE SET NULL | Where it came from. NULL — an **unplanned exercise** added during the workout (W20), shown as "Added"; the plan itself does not change. In a spontaneous workout every exercise is unplanned. |
 | status | TEXT NOT NULL | `pending`, `done`, `skipped` (your unchecked "Shin flexion"). |
 | substitute_for | TEXT → workout_exercises ON DELETE SET NULL | A swap: this exercise replaced or continued another one ("With free standing weight @20kg (+5)" after "Breeding"). |
 | planned_sets, planned_reps_min, planned_reps_max, planned_weight_kg, planned_duration_s | | Snapshot of the plan item at the start. |
@@ -210,7 +210,7 @@ A cardio session is a `workout_exercises` row of a `cardio` exercise — inside 
 
 ## Settings
 
-`settings(key TEXT PK, value TEXT)`: `theme` (system / light / dark), `first_opened_on`; later the backup date and reminder.
+`settings(key TEXT PK, value TEXT)`: `first_opened_on`; later the backup date and reminder. No theme: the app is dark only (W19); the `theme` key written by phase 0 is ignored.
 
 ## Analytics (phase 6) — computed, never stored
 
@@ -224,7 +224,7 @@ Only **counted** sets with reps take part in the numbers; uncounted sets add to 
 | Best set at a weight | Most reps at a given weight — for "same weight, more reps" progress. |
 | Bodyweight / timed | Most reps / longest time per workout. |
 | Personal records | A new top weight, 1-rep max, or reps at a weight — marked in history and on the chart. |
-| Plan vs actual | Planned sets × reps × weight (snapshot) next to what was done; skipped exercises counted. |
+| Plan vs actual | Planned sets × reps × weight (snapshot) next to what was done; skipped exercises counted; unplanned (added) exercises listed as extra. |
 | Treadmill | Distance, time, average speed, pace (min/km), incline. |
 | Bike / elliptical | Distance, time, average speed, level. |
 | Stairs | Floors (or steps) per minute, time, level. |

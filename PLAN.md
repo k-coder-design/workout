@@ -22,10 +22,13 @@ A personal iPhone app for tracking strength workouts, cardio and body measuremen
 | W14 | **Logging in the gym, set by set, no rest timer.** | 28.11.2026 |
 | W15 | **No import of old notes** — history starts with the first workout in the app. | 28.11.2026 |
 | W16 | **Body tracking**: body weight and measurements (waist, hips, chest, thigh, arm, own types), each with a chart. | 28.11.2026 |
+| W17 | **Name: Workout** — chosen over Rep, Forge, Surge, Stride, Grit and Ember. | 28.11.2026 |
+| W18 | **Style A "Chalk"**: Archivo (bundled with the app), off-white `#F2F0EB` background, cards `#FBFAF7`, graphite ink `#1C1D1F`, muted `#5E6166`, signal orange `#C2410C` (white text on it 5.2:1); dark theme `#131416` / `#1E1F22` / `#EDEEF0` / `#A2A6AD` / orange `#FF8A4C` with dark text. Firm 10 px cards, 8 px buttons, uppercase letter-spaced labels. **Icon**: a white barbell on orange. Options canvas: https://claude.ai/artifact/8DzZx3r3DX8rRjFPdQYeY9 (round 1). | 28.11.2026 |
+| W19 | **Dark only** — the app uses the dark Chalk palette of W18 always; no light theme and no Appearance setting. The phase 0 appearance switch goes away when the real screens are built. | 28.11.2026 |
+| W20 | **A planned workout can include unplanned exercises**: "+ Exercise" during a workout adds any exercise from the library (or a new one); it is marked as added, does not change the plan, and counts as extra in plan vs actual. | 28.11.2026 |
 
 ## Open questions
 
-- **App name** — options in phase 1.
 - **Target screen** — assumed the same iPhone as Tide (13 Pro Max, 428 × 926 pt), also checked at 375 pt. To confirm.
 
 ## Web app limits on iPhone
@@ -38,7 +41,7 @@ A personal iPhone app for tracking strength workouts, cardio and body measuremen
 ## Phases
 
 0. **Setup** ✅ (28.11.2026, v0.0.1) — decisions W1–W16; the project builds and runs; storage works (W5) with tests; offline updates (W6); data model approved 28.11.2026 ([docs/DATA_MODEL.md](docs/DATA_MODEL.md)). A placeholder screen shows the storage status and an appearance switch; checked in a desktop browser at 428 × 926: the choice survives a reload. Not checked yet on the iPhone (needs GitHub Pages, phase 1).
-1. **Design** — app name, style, colours and type (light and dark), icon, clickable mockups at iPhone size: Today, Workout in progress, Plan, Exercise page, Library, Calendar, Progress, Cardio, Body, Settings. Approved on a canvas. Then the GitHub repository and Pages (W7).
+1. **Design** ✅ (approved 28.11.2026, canvas https://claude.ai/artifact/8DzZx3r3DX8rRjFPdQYeY9) — round 1: name Workout (W17), style Chalk (W18), dark only (W19). Round 2: clickable dark screens at 390 × 844 — Today, Workout in progress (with "+ Exercise", W20), Cardio, Calendar, Progress, Plan, Exercise library, Exercise page, Body, More. Round 2 approved 28.11.2026. Still to do: the GitHub repository and Pages (W7).
 2. **Exercise library and plans** — exercises (name, kind, muscle group, description, links), search; plans with workout days in order and optional targets; one active plan.
 3. **Logging workouts** — Today with the next day of the plan or a spontaneous workout; set by set with pre-fill (W8), per-side weights (W9), uncounted sets (W12), skip, swap, add an exercise; comments on workout, exercise and set; notes for next time; edit past workouts and dates; backup and restore. **First version for the gym.**
 4. **Cardio** — the machines of W13, alone or inside a workout.

@@ -92,7 +92,7 @@ export function MoreScreen({ version, navigate, onChanged }: { version: number; 
         </div>
       </section>
 
-      <section className="card">
+      <section className="card focus">
         <h2 className="label">Backup</h2>
         <p>
           {settings?.lastBackupOn ? (

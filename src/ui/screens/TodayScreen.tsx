@@ -39,7 +39,7 @@ export function TodayScreen({ version, openTab, navigate, onChanged }: { version
       <ErrorNote error={currentError ?? error ?? start.error} />
 
       {current ? (
-        <section className="card next-day">
+        <section className="card next-day focus">
           <span className="label accent-text">Workout in progress</span>
           <span className="day-name big">{current.title}</span>
           <span className="muted small">
@@ -63,7 +63,7 @@ export function TodayScreen({ version, openTab, navigate, onChanged }: { version
               </section>
             )}
             {plan && next && (
-              <section className="card next-day">
+              <section className="card next-day focus">
                 <span className="label accent-text">
                   Next in your plan · Day {next.number} of {plan.days.length}
                 </span>

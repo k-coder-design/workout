@@ -3,7 +3,7 @@ import type { Workout } from '../../shared/types'
 import { Stepper } from '../components/Stepper'
 import { Confirm, ErrorNote, Field, Sheet, useAction, useLoad } from '../components/controls'
 import { api } from '../lib/client'
-import { duration, kg, kindLabel, num, plural, setsLine } from '../lib/format'
+import { duration, kg, kindLabel, num, plural, setsLine, shortDate } from '../lib/format'
 
 const useWorkout = (id: string) => useLoad(() => api('workouts.get', id), [id], `workouts.get:${id}`)
 
@@ -286,6 +286,9 @@ export function WorkoutDetailsSheet({ id, onClose, onClosed, onChanged }: { id: 
 
   const sets = w?.exercises.reduce((n, e) => n + e.sets.length, 0) ?? 0
   const notDone = w?.exercises.filter((e) => e.status === 'pending') ?? []
+  // Minutes so far while live; start to finish afterwards.
+  const end = w?.finishedAt ? Date.parse(w.finishedAt) : Date.now()
+  const minutes = w?.startedAt ? Math.max(1, Math.round((end - Date.parse(w.startedAt)) / 60000)) : null
 
   return (
     <Sheet title={live ? 'Finish workout' : 'Workout'} onClose={onClose} action={live ? undefined : { label: 'Save', onClick: submit, busy: save.busy, disabled: !draft }}>
@@ -298,15 +301,30 @@ export function WorkoutDetailsSheet({ id, onClose, onClosed, onChanged }: { id: 
             submit()
           }}
         >
-          <p className="muted">
-            {plural(w.exercises.filter((e) => e.sets.length > 0).length, 'exercise')} · {plural(sets, 'set')}
-            {w.startedAt && live ? ` · ${duration(Math.max(60, Math.round((Date.now() - Date.parse(w.startedAt)) / 60000) * 60))}` : ''}
-          </p>
-          {live && notDone.length > 0 && (
-            <p className="hint">
-              Not done: {notDone.map((e) => e.exercise.name).join(', ')}. They stay in the workout as not done.
-            </p>
-          )}
+          <section className="card focus">
+            <span className="label">
+              {w.title} · {shortDate(w.date)}
+            </span>
+            <div className="stats">
+              <span className="stat">
+                <b>{w.exercises.filter((e) => e.sets.length > 0).length}</b>
+                <span className="muted small">{w.exercises.filter((e) => e.sets.length > 0).length === 1 ? 'exercise' : 'exercises'}</span>
+              </span>
+              <span className="stat">
+                <b>{sets}</b>
+                <span className="muted small">{sets === 1 ? 'set' : 'sets'}</span>
+              </span>
+              <span className="stat">
+                <b>{minutes ?? '—'}</b>
+                <span className="muted small">{minutes === 1 ? 'minute' : 'minutes'}</span>
+              </span>
+            </div>
+            {live && notDone.length > 0 && (
+              <p className="muted small">
+                Not done: {notDone.map((e) => e.exercise.name).join(', ')}. They stay in the workout as not done.
+              </p>
+            )}
+          </section>
           <Field label="Comment on the workout">
             <textarea value={draft.comment} onChange={(event) => setDraft({ ...draft, comment: event.target.value })} rows={3} maxLength={2000} placeholder="Energy, sleep, how it went" />
           </Field>

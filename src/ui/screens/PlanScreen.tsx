@@ -105,7 +105,7 @@ export function PlanScreen({ version, navigate, onChanged }: { version: number; 
       </div>
 
       {days.length === 0 ? (
-        <section className="card start">
+        <section className="card start focus">
           <h2>Make your plan in two steps</h2>
           <div className="start-step">
             <span className="step-no">1</span>
@@ -165,7 +165,7 @@ function DayCard({ plan, day, autoFocus, navigate, onChanged }: { plan: Plan; da
   }
 
   return (
-    <section className="card day">
+    <section className={`card day ${day.id === plan.nextDayId ? 'focus' : ''}`}>
       <div className="day-top">
         <span className="day-label-row">
           <span className="label">Day {day.number}</span>

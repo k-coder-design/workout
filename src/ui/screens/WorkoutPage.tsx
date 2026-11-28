@@ -257,7 +257,7 @@ function ExerciseView({
         )}
       </section>
 
-      <section className="card sets-card">
+      <section className="card sets-card focus">
         {ex.sets.length > 0 && (
           <div className="sets-table" role="table" aria-label="Sets">
             <div className="sets-row head" role="row">

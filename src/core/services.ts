@@ -4,12 +4,25 @@ import type { Context } from './domain/context'
 import { ExerciseService } from './domain/exercises'
 import { PlanService } from './domain/plans'
 import { SettingsService } from './domain/settings'
+import { WorkoutService } from './domain/workouts'
 
 /** The core's API: each method is a call into the domain layer. */
-export function createHandlers(ctx: Context, app: { status(): AppStatus }): ApiHandlers {
+/** What only the session can do: its status, and backups of the whole database. */
+export interface AppControl {
+  status(): AppStatus
+  backup?(today: string): Promise<Uint8Array>
+  restore?(bytes: Uint8Array): Promise<void>
+}
+
+const unavailable = async (): Promise<never> => {
+  throw new Error('Backups are not available here')
+}
+
+export function createHandlers(ctx: Context, app: AppControl): ApiHandlers {
   const settings = new SettingsService(ctx)
   const exercises = new ExerciseService(ctx)
   const plans = new PlanService(ctx)
+  const workouts = new WorkoutService(ctx)
   return {
     'app.status': () => app.status(),
     'settings.get': () => settings.get(),
@@ -38,6 +51,27 @@ export function createHandlers(ctx: Context, app: { status(): AppStatus }): ApiH
     'plans.addItemByName': (dayId, name) => plans.addItemByName(dayId, name),
     'plans.updateItem': (itemId, input) => plans.updateItem(itemId, input),
     'plans.moveItem': (itemId, toIndex) => plans.moveItem(itemId, toIndex),
-    'plans.deleteItem': (itemId) => plans.deleteItem(itemId)
+    'plans.deleteItem': (itemId) => plans.deleteItem(itemId),
+
+    'workouts.current': () => workouts.current(),
+    'workouts.get': (id) => workouts.get(id),
+    'workouts.recent': (limit) => workouts.recent(limit),
+    'workouts.start': (input) => workouts.start(input),
+    'workouts.update': (id, input) => workouts.update(id, input),
+    'workouts.finish': (id) => workouts.finish(id),
+    'workouts.delete': (id) => workouts.delete(id),
+    'workouts.addExerciseByName': (workoutId, name) => workouts.addExerciseByName(workoutId, name),
+    'workouts.swapExercise': (id, name) => workouts.swapExercise(id, name),
+    'workouts.setExerciseStatus': (id, status) => workouts.setExerciseStatus(id, status),
+    'workouts.commentExercise': (id, comment) => workouts.commentExercise(id, comment),
+    'workouts.removeExercise': (id) => workouts.removeExercise(id),
+    'workouts.addSet': (id, input) => workouts.addSet(id, input),
+    'workouts.updateSet': (setId, input) => workouts.updateSet(setId, input),
+    'workouts.deleteSet': (setId) => workouts.deleteSet(setId),
+    'notes.add': (exerciseId, text, fromWorkoutId) => workouts.addNote(exerciseId, text, fromWorkoutId),
+    'notes.setDone': (noteId, done) => workouts.setNoteDone(noteId, done),
+
+    'backup.create': (today) => (app.backup ? app.backup(today) : unavailable()),
+    'backup.restore': (bytes) => (app.restore ? app.restore(bytes) : unavailable())
   }
 }

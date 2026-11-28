@@ -5,15 +5,28 @@ import { Icon } from './Icon'
 
 export const errorText = (error: unknown): string => (error instanceof ApiError || error instanceof Error ? error.message : 'Something went wrong')
 
-/** Loads data for a screen; reloads when `deps` change (the app bumps a version after every change). */
-export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): { data: T | undefined; error: string | null; reload: () => void } {
-  const [data, setData] = useState<T>()
+/** The last data each screen loaded, so a tab or sheet opened again shows it at once while fresh data loads. */
+const lastLoaded = new Map<string, unknown>()
+
+/** After a restore nothing cached describes the data any more. */
+export const clearCache = (): void => lastLoaded.clear()
+
+/** Puts data where a screen opened next will find it (e.g. the plan, before its exercise sheet opens). */
+export const primeCache = (key: string, data: unknown): void => void lastLoaded.set(key, data)
+
+/**
+ * Loads data for a screen; reloads when `deps` change (the app bumps a version after every change).
+ * With `cacheKey`, the screen starts from the last data loaded under that key instead of an empty frame.
+ */
+export function useLoad<T>(load: () => Promise<T>, deps: unknown[], cacheKey?: string): { data: T | undefined; error: string | null; reload: () => void } {
+  const [data, setData] = useState<T | undefined>(() => (cacheKey === undefined ? undefined : (lastLoaded.get(cacheKey) as T | undefined)))
   const [error, setError] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
   useEffect(() => {
     let live = true
     load().then(
       (value) => {
+        if (cacheKey !== undefined) lastLoaded.set(cacheKey, value)
         if (!live) return
         setData(value)
         setError(null)

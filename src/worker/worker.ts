@@ -52,7 +52,8 @@ ready.catch(() => undefined)
 async function call(method: unknown, args: unknown[]): Promise<unknown> {
   const session = await ready
   if (!isApiMethod(method)) throw new DomainError('NOT_FOUND', 'Unknown method')
-  const data = (session.handlers()[method] as (...params: unknown[]) => unknown)(...args)
+  // Backups are asynchronous (checksums); everything else returns at once.
+  const data = await (session.handlers()[method] as (...params: unknown[]) => unknown)(...args)
   if (WRITE_METHODS.has(method)) await session.persist()
   return data
 }

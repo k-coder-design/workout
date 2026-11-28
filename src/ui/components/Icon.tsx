@@ -11,7 +11,10 @@ const PATHS = {
   up: 'M6 15l6-6 6 6',
   link: 'M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1.5 1.5 M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1.5-1.5',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M20 20l-4-4',
-  close: 'M6 6l12 12M18 6L6 18'
+  close: 'M6 6l12 12M18 6L6 18',
+  comment: 'M5 5h14v10H10l-5 4z',
+  next: 'M5 12h12M13 7l5 5-5 5',
+  swap: 'M4 8h13l-3-3M20 16H7l3 3'
 } as const
 
 export type IconName = keyof typeof PATHS

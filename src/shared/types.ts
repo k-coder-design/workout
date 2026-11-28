@@ -3,6 +3,8 @@
 export interface Settings {
   /** Local date YYYY-MM-DD when the app was first opened on this phone. */
   firstOpenedOn: string | null
+  /** Local date of the last backup saved from this phone. */
+  lastBackupOn: string | null
 }
 
 export interface AppStatus {
@@ -115,6 +117,106 @@ export interface DayInput {
 export interface ItemInput {
   targets: Targets
   note: string | null
+}
+
+export type WorkoutStatus = 'in_progress' | 'done'
+/** `pending` — not started; `done` — has sets; `skipped` — left out on purpose. */
+export type WorkoutExerciseStatus = 'pending' | 'done' | 'skipped'
+
+export interface WorkoutSet {
+  id: string
+  /** Total kilograms (plates: both sides, W9; bodyweight: added weight). */
+  weightKg: number | null
+  /** Null for a set done but not counted (W12). */
+  reps: number | null
+  counted: boolean
+  durationS: number | null
+  comment: string | null
+}
+
+export interface SetInput {
+  weightKg: number | null
+  reps: number | null
+  counted: boolean
+  durationS: number | null
+  comment: string | null
+}
+
+/** The last earlier workout with this exercise, for pre-filling (W8). */
+export interface LastTime {
+  workoutId: string
+  date: string
+  sets: WorkoutSet[]
+}
+
+/** "Next time, reduce it to 7.5 × 2" — shown the next time the exercise is logged. */
+export interface NextNote {
+  id: string
+  exerciseId: string
+  text: string
+  fromWorkoutId: string | null
+  createdAt: string
+  doneAt: string | null
+}
+
+export interface WorkoutExercise {
+  id: string
+  exercise: ExerciseSummary
+  status: WorkoutExerciseStatus
+  /** The plan's targets when the workout started; null for an exercise not from the plan. */
+  planned: Targets | null
+  /** Added during a planned workout, not from the plan (W20). */
+  added: boolean
+  /** The exercise this one replaced (a swap). */
+  substituteFor: string | null
+  /** The plan's cue for this exercise, while the plan still has it. */
+  cue: string | null
+  comment: string | null
+  sets: WorkoutSet[]
+  last: LastTime | null
+  /** Notes for next time not ticked off yet. */
+  notes: NextNote[]
+}
+
+export interface Workout {
+  id: string
+  date: string
+  title: string
+  status: WorkoutStatus
+  planDayId: string | null
+  /** The plan day's number now, while that day still exists. */
+  dayNumber: number | null
+  startedAt: string | null
+  finishedAt: string | null
+  comment: string | null
+  exercises: WorkoutExercise[]
+}
+
+export interface WorkoutSummary {
+  id: string
+  date: string
+  title: string
+  status: WorkoutStatus
+  startedAt: string | null
+  finishedAt: string | null
+  /** Exercises with at least one set. */
+  exerciseCount: number
+  setCount: number
+}
+
+export interface StartWorkoutInput {
+  /** A day of a plan, or null for a workout without a plan. */
+  planDayId: string | null
+  /** Local date YYYY-MM-DD. */
+  date: string
+  /** For a workout without a plan; "Workout" when empty. */
+  title?: string | null
+}
+
+export interface WorkoutInput {
+  title: string
+  date: string
+  comment: string | null
 }
 
 export type ErrorCode = 'VALIDATION' | 'NOT_FOUND' | 'INTERNAL' | 'STORAGE' | 'MISSING'

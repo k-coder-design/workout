@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Plan, PlanDay } from '../../shared/types'
 import { Icon } from '../components/Icon'
-import { ErrorNote, useAction, useLoad } from '../components/controls'
+import { ErrorNote, primeCache, useAction, useLoad } from '../components/controls'
 import { api } from '../lib/client'
 import { hasTargets, plural, targetText } from '../lib/format'
 import type { Navigate } from '../navigation'
@@ -25,7 +25,10 @@ const shownName = (day: PlanDay): string => (day.name === `Day ${day.number}` ? 
  * name into the day, and its targets are set by tapping it.
  */
 export function PlanScreen({ version, navigate, onChanged }: { version: number; navigate: Navigate; onChanged: () => void }) {
-  const { data: plan, error } = useLoad(() => api('plans.active'), [version])
+  const { data: plan, error } = useLoad(() => api('plans.active'), [version], 'plans.active')
+  useEffect(() => {
+    if (plan) primeCache(`plans.get:${plan.id}`, plan)
+  }, [plan])
   const [menu, setMenu] = useState(false)
   const [hint, setHint] = useState(() => !hintWasHidden())
   const [focusDay, setFocusDay] = useState<string | null>(null)

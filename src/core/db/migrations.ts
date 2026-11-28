@@ -71,6 +71,65 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX plan_items_day ON plan_items (plan_day_id, position);
   CREATE INDEX plan_items_exercise ON plan_items (exercise_id);
+  `,
+  // Phase 3 — workouts, their exercises and sets, notes for next time.
+  `
+  CREATE TABLE workouts (
+    id TEXT PRIMARY KEY,
+    date TEXT NOT NULL,
+    plan_day_id TEXT REFERENCES plan_days (id) ON DELETE SET NULL,
+    title TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('in_progress', 'done')),
+    started_at TEXT,
+    finished_at TEXT,
+    comment TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX workouts_one_in_progress ON workouts (status) WHERE status = 'in_progress';
+  CREATE INDEX workouts_date ON workouts (date, started_at);
+  CREATE INDEX workouts_plan_day ON workouts (plan_day_id);
+
+  CREATE TABLE workout_exercises (
+    id TEXT PRIMARY KEY,
+    workout_id TEXT NOT NULL REFERENCES workouts (id) ON DELETE CASCADE,
+    exercise_id TEXT NOT NULL REFERENCES exercises (id),
+    position INTEGER NOT NULL,
+    plan_item_id TEXT REFERENCES plan_items (id) ON DELETE SET NULL,
+    status TEXT NOT NULL CHECK (status IN ('pending', 'done', 'skipped')),
+    substitute_for TEXT REFERENCES workout_exercises (id) ON DELETE SET NULL,
+    planned_sets INTEGER,
+    planned_reps_min INTEGER,
+    planned_reps_max INTEGER,
+    planned_weight_kg REAL,
+    planned_duration_s INTEGER,
+    comment TEXT
+  );
+  CREATE INDEX workout_exercises_workout ON workout_exercises (workout_id, position);
+  CREATE INDEX workout_exercises_exercise ON workout_exercises (exercise_id);
+
+  CREATE TABLE sets (
+    id TEXT PRIMARY KEY,
+    workout_exercise_id TEXT NOT NULL REFERENCES workout_exercises (id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    weight_kg REAL,
+    reps INTEGER,
+    counted INTEGER NOT NULL DEFAULT 1 CHECK (counted IN (0, 1)),
+    duration_s INTEGER,
+    comment TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX sets_exercise ON sets (workout_exercise_id, position);
+
+  CREATE TABLE next_notes (
+    id TEXT PRIMARY KEY,
+    exercise_id TEXT NOT NULL REFERENCES exercises (id) ON DELETE CASCADE,
+    text TEXT NOT NULL,
+    from_workout_id TEXT REFERENCES workouts (id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    done_at TEXT
+  );
+  CREATE INDEX next_notes_exercise ON next_notes (exercise_id, done_at);
   `
 ]
 

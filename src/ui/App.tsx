@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { rememberTab, tabAfterUpdate } from '../offline'
 import { Icon, type IconName } from './components/Icon'
 import { errorText } from './components/controls'
@@ -14,6 +14,8 @@ import { PlanScreen } from './screens/PlanScreen'
 import { PlanSheet } from './screens/PlanSheet'
 import { SoonScreen } from './screens/SoonScreen'
 import { TodayScreen } from './screens/TodayScreen'
+import { WorkoutPage } from './screens/WorkoutPage'
+import { PickNameSheet, SetSheet, WorkoutDetailsSheet, WorkoutExercisesSheet, WorkoutTextSheet } from './screens/WorkoutSheets'
 
 const TABS: ReadonlyArray<{ tab: Tab; label: string; icon: IconName }> = [
   { tab: 'today', label: 'Today', icon: 'today' },
@@ -43,10 +45,26 @@ export function App() {
   // Bumped after every change, so open screens reload their data.
   const [version, setVersion] = useState(0)
 
+  // The tab behind a page or sheet must not scroll: a swipe on a short page would move the hidden tab instead.
+  const covered = stack.length > 0
+  useEffect(() => {
+    document.documentElement.classList.toggle('covered', covered)
+  }, [covered])
+
+  // Each tab keeps its own scroll position; a tab opened for the first time starts at the top.
+  const scrolls = useRef<Partial<Record<Tab, number>>>({})
+  const shownTab = useRef(tab)
+  useLayoutEffect(() => {
+    if (shownTab.current === tab) return
+    shownTab.current = tab
+    window.scrollTo(0, scrolls.current[tab] ?? 0)
+  }, [tab])
+
   const changed = useCallback(() => setVersion((v) => v + 1), [])
   const push = useCallback((overlay: Overlay) => setStack((s) => [...s, overlay]), [])
   const pop = useCallback(() => setStack((s) => s.slice(0, -1)), [])
   const openTab = useCallback((next: Tab) => {
+    scrolls.current[shownTab.current] = window.scrollY
     setTab(next)
     setStack([])
   }, [])
@@ -64,11 +82,11 @@ export function App() {
   return (
     <main className="app">
       <div className="tab-content">
-        {tab === 'today' && <TodayScreen version={version} openTab={openTab} />}
+        {tab === 'today' && <TodayScreen version={version} openTab={openTab} navigate={push} onChanged={changed} />}
         {tab === 'plan' && <PlanScreen version={version} navigate={push} onChanged={changed} />}
         {tab === 'calendar' && <SoonScreen title="Calendar" text="A month of workouts and cardio, with a streak and workouts per week, arrives once workouts can be logged." />}
         {tab === 'progress' && <SoonScreen title="Progress" text="Top weight, estimated one-rep max, volume and records for each exercise appear after your first logged workouts." />}
-        {tab === 'more' && <MoreScreen version={version} navigate={push} />}
+        {tab === 'more' && <MoreScreen version={version} navigate={push} onChanged={changed} />}
       </div>
       <nav className="tab-bar" aria-label="Main">
         {TABS.map((t) => (
@@ -110,5 +128,17 @@ function OverlayView({ overlay, version, push, pop, changed }: { overlay: Overla
       return <DaySheet planId={overlay.planId} dayId={overlay.dayId} onClose={pop} onChanged={changed} />
     case 'plan':
       return <PlanSheet planId={overlay.planId} onClose={pop} onChanged={changed} />
+    case 'workout':
+      return <WorkoutPage id={overlay.id} version={version} navigate={push} onBack={pop} onChanged={changed} />
+    case 'set':
+      return <SetSheet workoutId={overlay.workoutId} setId={overlay.setId} onClose={pop} onChanged={changed} />
+    case 'workoutText':
+      return <WorkoutTextSheet mode={overlay.mode} workoutId={overlay.workoutId} workoutExerciseId={overlay.workoutExerciseId} onClose={pop} onChanged={changed} />
+    case 'pickName':
+      return <PickNameSheet mode={overlay.mode} workoutId={overlay.workoutId} workoutExerciseId={overlay.workoutExerciseId} onDone={overlay.onDone} onClose={pop} />
+    case 'workoutDetails':
+      return <WorkoutDetailsSheet id={overlay.id} onClose={pop} onClosed={overlay.onClosed} onChanged={changed} />
+    case 'workoutExercises':
+      return <WorkoutExercisesSheet id={overlay.id} current={overlay.current} onPick={overlay.onPick} onClose={pop} />
   }
 }

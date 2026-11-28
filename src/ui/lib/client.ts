@@ -33,10 +33,10 @@ worker.addEventListener('error', (event) => {
 /** Calls not answered yet: an update reload waits for them, so a save is never cut off. */
 export const callsInFlight = (): number => pending.size
 
-export function api<M extends ApiMethod>(method: M, ...args: Parameters<ApiContract[M]>): Promise<ReturnType<ApiContract[M]>> {
+export function api<M extends ApiMethod>(method: M, ...args: Parameters<ApiContract[M]>): Promise<Awaited<ReturnType<ApiContract[M]>>> {
   return new Promise((resolve, reject) => {
     const id = ++nextId
-    pending.set(id, (result) => (result.ok ? resolve(result.data as ReturnType<ApiContract[M]>) : reject(new ApiError(result.error))))
+    pending.set(id, (result) => (result.ok ? resolve(result.data as Awaited<ReturnType<ApiContract[M]>>) : reject(new ApiError(result.error))))
     worker.postMessage({ id, method, args })
   })
 }

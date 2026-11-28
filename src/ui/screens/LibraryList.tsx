@@ -12,8 +12,8 @@ export function LibraryList({ version, navigate }: { version: number; navigate: 
   const [text, setText] = useState('')
   const [group, setGroup] = useState<MuscleGroup | null>(null)
   const [showArchived, setShowArchived] = useState(false)
-  const { data: all, error } = useLoad(() => api('exercises.list', { includeArchived: true }), [version])
-  const { data: found } = useLoad(() => api('exercises.list', { text, muscleGroup: group ?? undefined, includeArchived: true }), [version, text, group])
+  const { data: all, error } = useLoad(() => api('exercises.list', { includeArchived: true }), [version], 'exercises.all')
+  const { data: found } = useLoad(() => api('exercises.list', { text, muscleGroup: group ?? undefined, includeArchived: true }), [version, text, group], text === '' && group === null ? 'exercises.all' : undefined)
 
   if (error) return <ErrorNote error={error} />
   if (!all || !found) return null
@@ -51,9 +51,9 @@ export function LibraryList({ version, navigate }: { version: number; navigate: 
           options={usedGroups.map((g) => ({ value: g, label: GROUP_LABELS[g] }))}
         />
       )}
-      {groupRows(visible).map(([key, rows]) => (
+      {groupRows(visible).map(([key, rows], _, groups) => (
         <section key={key} className="list-group">
-          <h2 className="label">{key === 'none' ? 'Other' : GROUP_LABELS[key]}</h2>
+          {(groups.length > 1 || key !== 'none') && <h2 className="label">{key === 'none' ? 'Other' : GROUP_LABELS[key]}</h2>}
           <div className="card list">
             {rows.map((exercise) => (
               <ExerciseRow key={exercise.id} exercise={exercise} onOpen={() => navigate({ type: 'exercise', id: exercise.id, back: 'Library' })} />

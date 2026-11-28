@@ -10,7 +10,13 @@ import type {
   Plan,
   PlanInput,
   PlanSummary,
-  Settings
+  NextNote,
+  SetInput,
+  Settings,
+  StartWorkoutInput,
+  Workout,
+  WorkoutInput,
+  WorkoutSummary
 } from './types'
 
 /**
@@ -46,13 +52,47 @@ export interface ApiContract {
   'plans.updateItem'(itemId: string, input: ItemInput): Plan
   'plans.moveItem'(itemId: string, toIndex: number): Plan
   'plans.deleteItem'(itemId: string): Plan
+
+  'workouts.current'(): Workout | null
+  'workouts.get'(id: string): Workout
+  'workouts.recent'(limit?: number): WorkoutSummary[]
+  'workouts.start'(input: StartWorkoutInput): Workout
+  'workouts.update'(id: string, input: WorkoutInput): Workout
+  'workouts.finish'(id: string): Workout
+  'workouts.delete'(id: string): void
+  'workouts.addExerciseByName'(workoutId: string, name: string): Workout
+  'workouts.swapExercise'(workoutExerciseId: string, name: string): Workout
+  'workouts.setExerciseStatus'(workoutExerciseId: string, status: 'pending' | 'skipped'): Workout
+  'workouts.commentExercise'(workoutExerciseId: string, comment: string | null): Workout
+  'workouts.removeExercise'(workoutExerciseId: string): Workout
+  'workouts.addSet'(workoutExerciseId: string, input: SetInput): Workout
+  'workouts.updateSet'(setId: string, input: SetInput): Workout
+  'workouts.deleteSet'(setId: string): Workout
+  'notes.add'(exerciseId: string, text: string, fromWorkoutId: string | null): NextNote
+  'notes.setDone'(noteId: string, done: boolean): NextNote
+
+  /** A backup file of everything (W3); `today` is the phone's local date, remembered as the last backup. */
+  'backup.create'(today: string): Promise<Uint8Array>
+  /** Replaces everything with a backup file after checking it. */
+  'backup.restore'(bytes: Uint8Array): Promise<void>
 }
 
 export type ApiMethod = keyof ApiContract
 
 export type ApiHandlers = { [M in ApiMethod]: (...args: Parameters<ApiContract[M]>) => ReturnType<ApiContract[M]> }
 
-const READ_METHODS: readonly ApiMethod[] = ['app.status', 'settings.get', 'exercises.list', 'exercises.get', 'plans.list', 'plans.active', 'plans.get']
+const READ_METHODS: readonly ApiMethod[] = [
+  'app.status',
+  'settings.get',
+  'exercises.list',
+  'exercises.get',
+  'plans.list',
+  'plans.active',
+  'plans.get',
+  'workouts.current',
+  'workouts.get',
+  'workouts.recent'
+]
 
 /** Methods that change data: the Worker saves the database after each of them. */
 export const WRITE_METHODS: ReadonlySet<ApiMethod> = new Set<ApiMethod>([
@@ -74,7 +114,23 @@ export const WRITE_METHODS: ReadonlySet<ApiMethod> = new Set<ApiMethod>([
   'plans.addItemByName',
   'plans.updateItem',
   'plans.moveItem',
-  'plans.deleteItem'
+  'plans.deleteItem',
+  'workouts.start',
+  'workouts.update',
+  'workouts.finish',
+  'workouts.delete',
+  'workouts.addExerciseByName',
+  'workouts.swapExercise',
+  'workouts.setExerciseStatus',
+  'workouts.commentExercise',
+  'workouts.removeExercise',
+  'workouts.addSet',
+  'workouts.updateSet',
+  'workouts.deleteSet',
+  'notes.add',
+  'notes.setDone',
+  'backup.create',
+  'backup.restore'
 ])
 
 const METHODS: ReadonlySet<string> = new Set<ApiMethod>([...READ_METHODS, ...WRITE_METHODS])

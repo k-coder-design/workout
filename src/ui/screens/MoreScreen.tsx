@@ -1,14 +1,77 @@
+import { useRef, useState } from 'react'
 import { version as appVersion } from '../../../package.json'
 import { Icon } from '../components/Icon'
-import { useLoad } from '../components/controls'
+import { clearCache, Confirm, ErrorNote, useAction, useLoad } from '../components/controls'
 import { api } from '../lib/client'
-import { plural } from '../lib/format'
+import { localToday, plural, shortDate } from '../lib/format'
 import type { Navigate } from '../navigation'
 
-/** More: the library, backups (phase 3), units and the version. */
-export function MoreScreen({ version, navigate }: { version: number; navigate: Navigate }) {
-  const { data: exercises } = useLoad(() => api('exercises.list'), [version])
-  const { data: status } = useLoad(() => api('app.status'), [version])
+/** Saves a file through the Share sheet (Save to Files, AirDrop…) where the phone offers it, else downloads it. */
+async function saveFile(file: File): Promise<'shared' | 'downloaded' | 'cancelled' | 'needs-tap'> {
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] })
+      return 'shared'
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return 'cancelled'
+      // iOS opens the Share sheet only right after a tap; preparing the file can use that moment up.
+      if (error instanceof DOMException && error.name === 'NotAllowedError') return 'needs-tap'
+      throw error
+    }
+  }
+  const url = URL.createObjectURL(file)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = file.name
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  return 'downloaded'
+}
+
+/** More: the library, backups (W3), units and the version. */
+export function MoreScreen({ version, navigate, onChanged }: { version: number; navigate: Navigate; onChanged: () => void }) {
+  const { data: exercises } = useLoad(() => api('exercises.list'), [version], 'exercises.list')
+  const { data: status } = useLoad(() => api('app.status'), [version], 'app.status')
+  const { data: settings } = useLoad(() => api('settings.get'), [version], 'settings.get')
+  const backup = useAction()
+  const [message, setMessage] = useState<string | null>(null)
+  const [restoreFile, setRestoreFile] = useState<{ name: string; bytes: Uint8Array } | null>(null)
+  const [pending, setPending] = useState<File | null>(null)
+  const picker = useRef<HTMLInputElement>(null)
+
+  const deliver = async (file: File) => {
+    const result = await saveFile(file)
+    setPending(result === 'needs-tap' ? file : null)
+    setMessage(
+      result === 'needs-tap'
+        ? 'The backup is ready — tap “Share the backup file” to save it.'
+        : result === 'cancelled'
+          ? 'Not saved. Tap “Save a backup” again when you are ready.'
+          : 'Backup saved. Keep it in Files or iCloud Drive, off this phone.'
+    )
+  }
+  const share = (file: File) => void backup.run(() => deliver(file))
+  const save = () =>
+    void backup.run(async () => {
+      setMessage(null)
+      const today = localToday()
+      const bytes = await api('backup.create', today)
+      onChanged()
+      await deliver(new File([bytes as Uint8Array<ArrayBuffer>], `workout-${today}.workouts`, { type: 'application/octet-stream' }))
+    })
+  const restore = () =>
+    void backup
+      .run(async () => {
+        if (!restoreFile) return
+        await api('backup.restore', restoreFile.bytes)
+        clearCache()
+      })
+      .then((ok) => {
+        setRestoreFile(null)
+        if (!ok) return
+        setMessage('Restored. Everything now comes from the backup.')
+        onChanged()
+      })
 
   return (
     <div className="screen">
@@ -32,8 +95,51 @@ export function MoreScreen({ version, navigate }: { version: number; navigate: N
       <section className="card">
         <h2 className="label">Backup</h2>
         <p>
-          <b>Backups arrive with workout logging.</b> Until then, removing the Home Screen icon deletes everything in the app.
+          {settings?.lastBackupOn ? (
+            <>
+              Last backup: <b>{shortDate(settings.lastBackupOn)}</b>.
+            </>
+          ) : (
+            <b>No backup yet.</b>
+          )}{' '}
+          Removing the Home Screen icon deletes everything in the app — a backup file is the only copy elsewhere.
         </p>
+        {pending ? (
+          <button type="button" className="button primary" disabled={backup.busy} onClick={() => share(pending)}>
+            Share the backup file
+          </button>
+        ) : (
+          <button type="button" className="button primary" disabled={backup.busy} onClick={save}>
+            Save a backup
+          </button>
+        )}
+        <button type="button" className="button" disabled={backup.busy} onClick={() => picker.current?.click()}>
+          Restore from a backup…
+        </button>
+        <input
+          ref={picker}
+          type="file"
+          className="visually-hidden"
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(event) => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            if (!file) return
+            void file.arrayBuffer().then((buffer) => setRestoreFile({ name: file.name, bytes: new Uint8Array(buffer) }))
+          }}
+        />
+        {restoreFile && (
+          <Confirm
+            text={`Replace everything on this phone with “${restoreFile.name}”? Workouts, plans and exercises added since that backup will be gone.`}
+            confirm="Replace"
+            busy={backup.busy}
+            onCancel={() => setRestoreFile(null)}
+            onConfirm={restore}
+          />
+        )}
+        {message && <p className="muted small">{message}</p>}
+        <ErrorNote error={backup.error} />
       </section>
 
       <section className="card list">

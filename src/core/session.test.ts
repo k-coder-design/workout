@@ -18,7 +18,7 @@ describe('session and saves', () => {
     const note = memoryNote()
     const session = await start(slots, note)
     expect(session.handlers()['app.status']()).toEqual({ schemaVersion: SCHEMA_VERSION, saveNumber: 1 })
-    expect(session.handlers()['settings.get']()).toEqual({ firstOpenedOn: TODAY })
+    expect(session.handlers()['settings.get']()).toEqual({ firstOpenedOn: TODAY, lastBackupOn: null })
     expect(slots.data[0]).not.toBeNull()
     expect(note.value).toBe(true)
   })
@@ -68,5 +68,24 @@ describe('session and saves', () => {
     expect(await decodeSave(save)).toEqual({ number: 7, image: new Uint8Array([10, 20, 30]) })
     save[save.length - 1] = 99
     expect(await decodeSave(save)).toBeNull()
+  })
+
+  it('a backup restores everything and remembers its date; damaged or foreign files are refused', async () => {
+    const first = await start()
+    first.handlers()['exercises.create'](PRESS)
+    const backup = await first.handlers()['backup.create']('2026-11-28')
+    expect(first.handlers()['settings.get']().lastBackupOn).toBe('2026-11-28')
+
+    const other = await start()
+    expect(other.handlers()['exercises.list']()).toEqual([])
+    await other.handlers()['backup.restore'](backup)
+    expect(other.handlers()['exercises.list']().map((e) => e.name)).toEqual(['Bench press'])
+
+    const damaged = backup.slice()
+    damaged[damaged.length - 1] = (damaged[damaged.length - 1] ?? 0) ^ 0xff
+    await expect(other.handlers()['backup.restore'](damaged)).rejects.toThrow(/damaged/)
+    await expect(other.handlers()['backup.restore'](new Uint8Array([1, 2, 3]))).rejects.toThrow(/not a Workout backup/)
+    // A refused file changes nothing.
+    expect(other.handlers()['exercises.list']()).toHaveLength(1)
   })
 })

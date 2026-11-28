@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import type { ExerciseKind, PlanItem, Targets } from '../../shared/types'
 import { Confirm, ErrorNote, Field, Sheet, useAction, useLoad } from '../components/controls'
 import { api } from '../lib/client'
-import { duration, kg } from '../lib/format'
+import { Stepper } from '../components/Stepper'
+import { duration, kg, num } from '../lib/format'
 import type { Navigate } from '../navigation'
 
 interface Draft {
@@ -33,12 +34,6 @@ function toDraft(item: PlanItem): Draft {
   }
 }
 
-/** Text from a number field → number or null; "12,5" is read as 12.5. Anything else goes to the core to refuse. */
-const num = (text: string): number | null => {
-  const clean = text.trim().replace(',', '.')
-  return clean === '' ? null : Number(clean)
-}
-
 function toTargets(d: Draft): Targets {
   const weight = num(d.weight)
   const time = num(d.time)
@@ -60,7 +55,7 @@ const KIND_CHOICES: ReadonlyArray<{ kind: ExerciseKind; label: string }> = [
 
 /** One exercise of a plan day (W23): + and − for the optional targets (W4), "Per side × 2", a cue, its place in the day. */
 export function ItemSheet({ planId, itemId, navigate, onClose, onChanged }: { planId: string; itemId: string; navigate: Navigate; onClose: () => void; onChanged: () => void }) {
-  const { data: plan, error } = useLoad(() => api('plans.get', planId), [planId])
+  const { data: plan, error } = useLoad(() => api('plans.get', planId), [planId], `plans.get:${planId}`)
   const day = plan?.days.find((d) => d.items.some((i) => i.id === itemId))
   const index = day?.items.findIndex((i) => i.id === itemId) ?? -1
   const item = day?.items[index]
@@ -216,51 +211,5 @@ export function ItemSheet({ planId, itemId, navigate, onClose, onChanged }: { pl
         </form>
       )}
     </Sheet>
-  )
-}
-
-/** − [value] +: the value can also be typed. + on an empty value starts from `start`; − below the step empties it. */
-function Stepper({
-  label,
-  value,
-  onChange,
-  step,
-  start,
-  max,
-  decimal = false,
-  hint
-}: {
-  label: string
-  value: string
-  onChange: (value: string) => void
-  step: number
-  start: number
-  max: number
-  decimal?: boolean
-  hint?: string
-}) {
-  const bump = (direction: 1 | -1) => {
-    const current = num(value)
-    if (current === null || Number.isNaN(current)) {
-      if (direction === 1) onChange(kg(start))
-      return
-    }
-    const next = Math.round((current + direction * step) * 100) / 100
-    onChange(next < step / 2 || next <= 0 ? '' : kg(Math.min(max, next)))
-  }
-  return (
-    <div className="stepper">
-      <span className="label">{label}</span>
-      <div className="stepper-row">
-        <button type="button" aria-label={`Less: ${label}`} onClick={() => bump(-1)}>
-          −
-        </button>
-        <input aria-label={label} inputMode={decimal ? 'decimal' : 'numeric'} value={value} onChange={(event) => onChange(event.target.value)} placeholder="—" />
-        <button type="button" aria-label={`More: ${label}`} onClick={() => bump(1)}>
-          +
-        </button>
-      </div>
-      {hint && <span className="hint">{hint}</span>}
-    </div>
   )
 }

@@ -3,7 +3,7 @@ import type { Context } from './context'
 import { DomainError } from './errors'
 import { toSummary } from './exercises'
 import { ExerciseService } from './exercises'
-import { cleanText, requiredName, searchKey } from './text'
+import { cleanText, requiredName } from './text'
 
 const MAX_DAYS = 14
 const MAX_ITEMS = 40
@@ -83,7 +83,7 @@ export class PlanService {
       note: plan.note,
       isActive: plan.is_active === 1,
       days,
-      nextDayId: nextDay(days)
+      nextDayId: this.nextDay(days)
     }
   }
 
@@ -204,17 +204,7 @@ export class PlanService {
    */
   addItemByName(dayId: string, name: string): Plan {
     this.planOfDay(dayId)
-    const clean = requiredName(name, 'Exercise name', 120)
-    return this.ctx.db.transaction(() => {
-      const existing = this.ctx.db
-        .prepare('SELECT id FROM exercises WHERE search_key = ? AND archived = 0')
-        .pluck()
-        .get(searchKey(clean)) as string | undefined
-      const exerciseId =
-        existing ??
-        new ExerciseService(this.ctx).create({ name: clean, kind: 'weight', cardioMachine: null, muscleGroup: null, description: null, links: [] }).id
-      return this.addItem(dayId, exerciseId)
-    })()
+    return this.ctx.db.transaction(() => this.addItem(dayId, new ExerciseService(this.ctx).findOrCreate(name)))()
   }
 
   updateItem(itemId: string, input: ItemInput): Plan {
@@ -246,6 +236,21 @@ export class PlanService {
       this.renumber('plan_items', ids)
     })()
     return this.touch(planId)
+  }
+
+  /**
+   * The day Today suggests (W4): the day after the one of the latest workout from this plan, wrapping around;
+   * day 1 when no workout used this plan yet.
+   */
+  private nextDay(days: PlanDay[]): string | null {
+    if (days.length === 0) return null
+    const placeholders = days.map(() => '?').join(', ')
+    const last = this.ctx.db
+      .prepare(`SELECT plan_day_id FROM workouts WHERE plan_day_id IN (${placeholders}) ORDER BY date DESC, started_at DESC, created_at DESC LIMIT 1`)
+      .pluck()
+      .get(...days.map((d) => d.id)) as string | undefined
+    const index = last === undefined ? -1 : days.findIndex((d) => d.id === last)
+    return days[(index + 1) % days.length]!.id
   }
 
   private planOfDay(dayId: string): string {
@@ -303,14 +308,6 @@ function toItem(row: ItemRow): PlanItem {
     },
     note: row.note
   }
-}
-
-/**
- * The day Today suggests (W4): the day after the one of the latest workout from this plan, wrapping around.
- * Workouts arrive in phase 3; until then it is always day 1.
- */
-function nextDay(days: PlanDay[]): string | null {
-  return days[0]?.id ?? null
 }
 
 function dayName(value: string | undefined, number: number): string {

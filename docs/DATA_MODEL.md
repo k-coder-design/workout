@@ -1,6 +1,6 @@
 # Data model
 
-**Status: approved 28.11.2026 (phase 0).** The tables below are built in phase 2 (library and plans — built, migration 2), phase 3 (workouts), phase 4 (cardio) and phase 7 (body).
+**Status: approved 28.11.2026 (phase 0).** The tables below are built in phase 2 (library and plans — built, migration 2), phase 3 (workouts — built, migration 3), phase 4 (cardio) and phase 7 (body).
 
 Storage (W5): one SQLite database, kept in memory in a Web Worker and written after every change to one of two save files on the phone in turn (`src/core/storage/saves.ts`). Not encrypted (W3).
 
@@ -156,7 +156,9 @@ Rules the domain layer enforces (W22): library names are unique among non-archiv
 | comment | TEXT | Comment on this set. |
 | created_at | TEXT NOT NULL | |
 
-Pre-filling (W8): starting an exercise fills the sets from the last time it was done — same number of sets, same weights, reps shown as hints, not values.
+Pre-filling (W8, W25): the entry for the next set takes its weight and time from the previous set, else the same set last time, else the plan; reps are only a hint. "Last time" is the latest earlier finished workout with sets for that exercise.
+
+The cue shown in a workout is read from the plan item (`plan_items.note`), so it is not copied. Rules in the database: `status` and `counted` are checked, and a partial unique index (`workouts_one_in_progress`) allows only one workout in progress.
 
 ### `next_notes`
 
@@ -214,7 +216,7 @@ A cardio session is a `workout_exercises` row of a `cardio` exercise — inside 
 
 ## Settings
 
-`settings(key TEXT PK, value TEXT)`: `first_opened_on`; later the backup date and reminder. No theme: the app is dark only (W19); the `theme` key written by phase 0 is ignored.
+`settings(key TEXT PK, value TEXT)`: `first_opened_on`, `last_backup_on` (the day of the last saved backup); later the reminder. No theme: the app is dark only (W19); the `theme` key written by phase 0 is ignored.
 
 ## Analytics (phase 6) — computed, never stored
 
@@ -252,4 +254,13 @@ Only **counted** sets with reps take part in the numbers; uncounted sets add to 
 
 ## Backups (phase 3)
 
-A backup file is the whole SQLite image with a short header (`.workouts`), saved through the Share sheet. Restore replaces the database after a confirmation. Format details are fixed when phase 3 is built.
+A backup file (`workout-YYYY-MM-DD.workouts`) is the whole SQLite image with a 40-byte header, saved through the Share sheet:
+
+| Bytes | Content |
+| --- | --- |
+| 0–3 | `WKTB` |
+| 4–7 | Schema version, unsigned big-endian |
+| 8–39 | SHA-256 of the image |
+| 40– | The SQLite image |
+
+Restore, after a confirmation: the header and checksum must match and the schema must not be newer than the app; the image is opened, upgraded by the migrations if older, checked with `PRAGMA quick_check`, and only then replaces the database and is saved (W5).

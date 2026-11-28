@@ -43,6 +43,55 @@ export function kindLabel(exercise: Pick<ExerciseSummary, 'kind' | 'cardioMachin
 /** 12.5 → "12.5", 20 → "20" (a dot, as the phone's number pad types it). */
 export const kg = (value: number): string => String(Math.round(value * 100) / 100)
 
+/** Text from a number field → number or null; "12,5" is read as 12.5. Anything else goes to the core to refuse. */
+export const num = (text: string): number | null => {
+  const clean = text.trim().replace(',', '.')
+  return clean === '' ? null : Number(clean)
+}
+
+/** A logged weight: "12.5 × 2" per side for plates (W9), "+10" added for bodyweight, "30" otherwise. */
+export function setWeight(weightKg: number | null, kind: ExerciseKind): string {
+  if (weightKg === null) return kind === 'bodyweight' ? 'BW' : '—'
+  if (kind === 'plates') return `${kg(weightKg / 2)} × 2`
+  if (kind === 'bodyweight') return `+${kg(weightKg)}`
+  return kg(weightKg)
+}
+
+/** Last time's sets in one line: "30 kg · ?, 10, 7" when the weight stayed the same, else "30 × 10, 32.5 × 8". */
+export function setsLine(sets: ReadonlyArray<{ weightKg: number | null; reps: number | null; counted: boolean; durationS: number | null }>, kind: ExerciseKind): string {
+  const rep = (s: (typeof sets)[number]) => (s.durationS !== null ? duration(s.durationS) : !s.counted || s.reps === null ? '?' : String(s.reps))
+  const weights = new Set(sets.map((s) => s.weightKg))
+  if (weights.size === 1) {
+    const w = sets[0]?.weightKg ?? null
+    const head = w === null ? '' : `${setWeight(w, kind)} kg · `
+    return head + sets.map(rep).join(', ')
+  }
+  return sets.map((s) => `${setWeight(s.weightKg, kind)} × ${rep(s)}`).join(', ')
+}
+
+/** "Mon 23 Nov" from YYYY-MM-DD. */
+export function shortDate(date: string): string {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number]
+  return new Date(y, m - 1, d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+}
+
+/** 75 s → "1:15", 3725 s → "1:02:05". */
+export function clock(totalSeconds: number): string {
+  const s = Math.max(0, Math.floor(totalSeconds))
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const sec = String(s % 60).padStart(2, '0')
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`
+}
+
+/** How long ago an ISO time was: "just now", "12 min", "1 h 05 min". */
+export function ago(iso: string, now = Date.now()): string {
+  const min = Math.floor((now - Date.parse(iso)) / 60_000)
+  if (min < 1) return 'just now'
+  if (min < 60) return `${min} min ago`
+  return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min ago`
+}
+
 /** 45 → "45 s", 90 → "1:30", 3600 → "60:00". */
 export function duration(seconds: number): string {
   if (seconds < 60) return `${seconds} s`

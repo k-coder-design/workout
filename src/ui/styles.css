@@ -44,6 +44,27 @@ button {
   cursor: pointer;
 }
 
+/* No double-tap zoom: tapping + several times fast must count every tap. */
+html {
+  touch-action: manipulation;
+}
+
+/* A page or sheet is open: the tab behind stays where it was instead of scrolling under the finger. */
+html.covered,
+html.covered body {
+  overflow: hidden;
+}
+
+/* Tap feedback (the grey iOS tap highlight is turned off above). */
+button:not(:disabled):active {
+  opacity: 0.7;
+}
+
+.button.primary:not(:disabled):active,
+.tab-bar button:active {
+  opacity: 0.85;
+}
+
 button:disabled {
   cursor: default;
   opacity: 0.45;
@@ -133,6 +154,7 @@ a {
   inset: 0;
   z-index: 20;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--bg);
   -webkit-overflow-scrolling: touch;
 }
@@ -800,6 +822,7 @@ p {
 }
 
 .sheet {
+  animation: sheet-in 0.2s ease-out;
   width: 100%;
   max-width: 560px;
   height: calc(100dvh - env(safe-area-inset-top) - 12px);
@@ -809,6 +832,19 @@ p {
   border-bottom: 0;
   display: flex;
   flex-direction: column;
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    animation: none;
+  }
 }
 
 .sheet-header {
@@ -837,6 +873,7 @@ p {
 .sheet-body {
   flex: 1;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 16px 18px calc(24px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
@@ -1046,4 +1083,330 @@ p {
   color: var(--bg);
   font-size: 14px;
   font-weight: 600;
+}
+
+/* ——— Workout (phase 3) ——— */
+
+.page-layer.workout {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.workout-head {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: calc(env(safe-area-inset-top) + 8px) 14px 8px 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.workout-head .icon-button.quiet {
+  margin-right: 0;
+  color: var(--ink);
+}
+
+.workout-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.workout-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.workout-title .muted {
+  font-variant-numeric: tabular-nums;
+}
+
+.workout-body {
+  flex: 1;
+  width: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-top: 12px;
+}
+
+.progress-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.segments {
+  display: flex;
+  gap: 4px;
+}
+
+.segment {
+  flex: 1;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--line-strong);
+}
+
+.segment.done {
+  background: var(--accent);
+}
+
+.segment.skipped {
+  background: var(--segment);
+}
+
+.segment.current {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.exercise-card {
+  gap: 8px;
+}
+
+.exercise-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.exercise-title svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.cue {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.info-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.next-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  border: 1px solid #5a3520;
+  font-size: 14px;
+  color: #f1d5c4;
+}
+
+.next-note b {
+  color: var(--ink);
+}
+
+.next-note.fresh {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+.next-note .link {
+  min-height: 32px;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.comment-line {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-size: 14px;
+  font-style: italic;
+  color: var(--ink-2);
+}
+
+.sets-card {
+  gap: 12px;
+}
+
+.sets-table {
+  display: flex;
+  flex-direction: column;
+}
+
+.sets-row {
+  display: grid;
+  grid-template-columns: 44px 1fr 1fr 28px;
+  align-items: center;
+  min-height: 42px;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.sets-row.head {
+  min-height: 28px;
+  border-top: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.set-no {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.set-weight,
+.set-reps {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.set-reps.muted {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.set-mark {
+  color: var(--accent);
+  text-align: right;
+  font-weight: 800;
+}
+
+.entry {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.sets-card > .entry:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.entry-actions {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 8px;
+}
+
+.entry-actions .button {
+  min-height: 52px;
+  font-size: 17px;
+  white-space: nowrap;
+}
+
+.skipped-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.action-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.action-row button {
+  min-height: 64px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+
+.workout-foot {
+  display: grid;
+  grid-template-columns: 44px auto minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px 14px calc(env(safe-area-inset-bottom) + 10px);
+  border-top: 1px solid var(--line);
+  background: var(--card);
+}
+
+.button.next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.next-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.choice-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.choice {
+  min-height: 64px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.choice b {
+  font-size: 15px;
+}
+
+.choice .muted {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

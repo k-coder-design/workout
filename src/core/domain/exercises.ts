@@ -107,6 +107,19 @@ export class ExerciseService {
     return this.get(id)
   }
 
+  /**
+   * The library exercise with this name (case and ё ignored), or a new one logged by weight (W23) — how
+   * exercises are added to plan days and workouts by typing a name.
+   */
+  findOrCreate(name: string): string {
+    const clean = requiredName(name, 'Exercise name', 120)
+    const existing = this.ctx.db
+      .prepare('SELECT id FROM exercises WHERE search_key = ? AND archived = 0')
+      .pluck()
+      .get(searchKey(clean)) as string | undefined
+    return existing ?? this.create({ name: clean, kind: 'weight', cardioMachine: null, muscleGroup: null, description: null, links: [] }).id
+  }
+
   /** Changes only how sets are logged, e.g. "Per side × 2" on the plan's exercise sheet (W23). Same rules as update. */
   setKind(id: string, kind: ExerciseKind): Exercise {
     const e = this.get(id)
@@ -132,6 +145,9 @@ export class ExerciseService {
   delete(id: string): void {
     this.row(id)
     if (this.isUsed(id)) throw new DomainError('VALIDATION', 'This exercise is in a plan. Remove it from the plan first, or archive it.')
+    if (this.ctx.db.prepare('SELECT 1 FROM workout_exercises WHERE exercise_id = ? LIMIT 1').get(id) !== undefined) {
+      throw new DomainError('VALIDATION', 'This exercise has logged workouts. Archive it instead — its history stays.')
+    }
     this.ctx.db.prepare('DELETE FROM exercises WHERE id = ?').run(id)
   }
 

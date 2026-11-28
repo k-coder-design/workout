@@ -1,4 +1,4 @@
-import type { SavedNote, Slot, SlotStore } from '../core/storage/saves'
+import type { SavedNote, Slot, SlotStore, StorageLock } from '../core/storage/saves'
 
 /**
  * Browser bindings for the save files, used only inside the Worker (as in Tide).
@@ -28,9 +28,15 @@ export function opfsSlots(): SlotStore {
   const write = async (slot: Slot, bytes: Uint8Array) => {
     const access = await handle(slot)
     try {
-      await access.truncate(0)
-      if (bytes.byteLength > 0) await access.write(bytes, { at: 0 })
+      // Over the old contents, then cut to the new length — never emptied first, so a save cut off here leaves
+      // a damaged file, not an empty one (W37). Short writes fail the save; the session reads the file back too.
+      const written = bytes.byteLength > 0 ? await access.write(bytes, { at: 0 }) : 0
+      // Older Safari answered with a promise; a count that is not a number is left to the size check below.
+      if (typeof written === 'number' && written !== bytes.byteLength) throw new Error(`Save cut short: ${written} of ${bytes.byteLength} bytes written`)
+      await access.truncate(bytes.byteLength)
       await access.flush()
+      const size = await access.getSize()
+      if (size !== bytes.byteLength) throw new Error(`Save has the wrong size: ${size} instead of ${bytes.byteLength} bytes`)
     } finally {
       await access.close()
     }
@@ -55,6 +61,60 @@ export function opfsSlots(): SlotStore {
       await write(0, new Uint8Array())
       await write(1, new Uint8Array())
     }
+  }
+}
+
+const LOCK_NAME = 'workouts-save-files'
+/** How long a new Worker waits for the previous page's Worker to let go of the lock before taking it over. */
+const LOCK_WAIT_MS = 4000
+
+/**
+ * The save files' lock (W37), through Web Locks. A Worker keeps it until it ends; on a reload the old page's Worker
+ * is torn down and the new one gets the lock. If it is still held after LOCK_WAIT_MS (another tab, or a lock never
+ * released), the new Worker takes it over and the old one stops saving.
+ */
+export function webLock(): StorageLock {
+  const locks = (navigator as Navigator & { locks?: LockManager }).locks
+  let state: 'idle' | 'held' | 'lost' = 'idle'
+  let acquiring: Promise<void> | undefined
+  const hold = (options: LockOptions) =>
+    new Promise<void>((granted, failed) => {
+      locks!
+        .request(LOCK_NAME, options, () => {
+          state = 'held'
+          granted()
+          return new Promise<never>(() => undefined)
+        })
+        .catch((error: unknown) => {
+          // Taken over by a newer Worker after it was granted, or the wait was given up before.
+          if (state === 'held') state = 'lost'
+          else failed(error)
+        })
+    })
+  const acquire = async () => {
+    if (!locks) {
+      console.warn('Web Locks are not available: saves are not guarded against a second window')
+      state = 'held'
+      return
+    }
+    const waiting = new AbortController()
+    const timer = setTimeout(() => waiting.abort(), LOCK_WAIT_MS)
+    try {
+      await hold({ signal: waiting.signal })
+    } catch (error) {
+      if (!waiting.signal.aborted) throw error
+      console.warn('The save files are still locked: taking them over')
+      await hold({ steal: true })
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+  return {
+    acquire: () => (acquiring ??= acquire().catch((error: unknown) => {
+      acquiring = undefined
+      throw error
+    })),
+    held: () => state === 'held'
   }
 }
 

@@ -4,7 +4,7 @@ import type { Result } from '../shared/types'
 import { DomainError, toAppError } from '../core/domain/errors'
 import { Session } from '../core/session'
 import { MissingDataError, StorageError } from '../core/storage/saves'
-import { indexedDbNote, opfsSlots } from './browserStorage'
+import { indexedDbNote, opfsSlots, webLock } from './browserStorage'
 
 /**
  * The core in a Web Worker: SQLite WebAssembly in memory, loaded from the latest save file
@@ -30,9 +30,10 @@ function localToday(): string {
  */
 async function start(): Promise<Session> {
   const sqlite3 = await sqlite3InitModule()
+  const lock = webLock()
   for (let attempt = 1; ; attempt++) {
     try {
-      return await Session.start(sqlite3, opfsSlots(), indexedDbNote(), localToday())
+      return await Session.start(sqlite3, opfsSlots(), indexedDbNote(), localToday(), { lock })
     } catch (error) {
       if (error instanceof StorageError) throw error
       console.warn(`Could not open storage (try ${attempt} of ${START_TRIES})`, error)

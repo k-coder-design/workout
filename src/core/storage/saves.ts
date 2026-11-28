@@ -25,6 +25,18 @@ export interface SavedNote {
   clear(): Promise<void>
 }
 
+/**
+ * The right to write the save files, held by one Session at a time (W37). Two Sessions saving in turn each keep
+ * their own idea of which file is older, so one of them can overwrite the newest save; with a save cut off in each
+ * of them, both files are lost. A Session takes the lock before it loads and saves only while it still holds it.
+ */
+export interface StorageLock {
+  /** Resolves once this Session holds the lock (taking it over from a Session that does not let go). */
+  acquire(): Promise<void>
+  /** False once another Session has taken the lock over. */
+  held(): boolean
+}
+
 export class StorageError extends Error {
   override name = 'StorageError'
 }

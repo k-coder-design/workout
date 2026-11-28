@@ -7,7 +7,7 @@ import { SettingsService } from './domain/settings'
 import { createHandlers } from './services'
 import { decodeBackup, encodeBackup } from './storage/backup'
 import { DomainError } from './domain/errors'
-import { encodeSave, loadLatest, type SavedNote, type Slot, type SlotStore } from './storage/saves'
+import { decodeSave, encodeSave, loadLatest, StorageError, type SavedNote, type Slot, type SlotStore, type StorageLock } from './storage/saves'
 
 /**
  * The open database and its saving (W5): loaded from the latest valid save file, written back
@@ -23,16 +23,25 @@ export class Session {
     private readonly note: SavedNote,
     private saveNumber: number,
     private nextSlot: Slot,
-    private readonly makeContext: (memory: MemoryDatabase) => Context
+    private readonly makeContext: (memory: MemoryDatabase) => Context,
+    private readonly lock: StorageLock | undefined
   ) {
     this.handlerMap = this.build()
   }
 
-  static async start(sqlite3: Sqlite3Static, slots: SlotStore, note: SavedNote, today: string, ctx?: (memory: MemoryDatabase) => Context): Promise<Session> {
+  static async start(
+    sqlite3: Sqlite3Static,
+    slots: SlotStore,
+    note: SavedNote,
+    today: string,
+    options: { lock?: StorageLock; context?: (memory: MemoryDatabase) => Context } = {}
+  ): Promise<Session> {
+    // Only one Session writes the save files (W37): take the lock first, then load what the previous one saved.
+    await options.lock?.acquire()
     const loaded = await loadLatest(slots, note)
     const memory = openMemoryDatabase(sqlite3, loaded.image ?? undefined)
-    const makeContext = ctx ?? ((m: MemoryDatabase) => createContext(m.db))
-    const session = new Session(sqlite3, memory, slots, note, loaded.number, loaded.nextSlot, makeContext)
+    const makeContext = options.context ?? ((m: MemoryDatabase) => createContext(m.db))
+    const session = new Session(sqlite3, memory, slots, note, loaded.number, loaded.nextSlot, makeContext, options.lock)
     if (loaded.image === null) {
       // A new, empty database: remember the first day and save it right away.
       new SettingsService(session.context).markFirstOpened(today)
@@ -84,13 +93,31 @@ export class Session {
     return this.handlerMap
   }
 
-  /** Writes the whole database to the older of the two save files. */
+  /**
+   * Writes the whole database to the older of the two save files. The other file, with the last good save, is
+   * written next time, so this one must hold the new save before the turn passes (W5, W37): it is read back and
+   * checked, and a save that did not land fails here, leaving the turn where it was.
+   */
   async persist(): Promise<void> {
+    this.checkLock()
     const number = this.saveNumber + 1
-    await this.slots.write(this.nextSlot, await encodeSave(number, this.memory.serialize()))
+    const bytes = await encodeSave(number, this.memory.serialize())
+    this.checkLock()
+    await this.slots.write(this.nextSlot, bytes)
+    const written = await decodeSave(await this.slots.read(this.nextSlot))
+    if (written?.number !== number) {
+      throw new StorageError('This change could not be saved on the phone. Your earlier saved workouts are kept; close the app fully and open it again.')
+    }
     this.saveNumber = number
     this.nextSlot = this.nextSlot === 0 ? 1 : 0
     await this.note.set()
+  }
+
+  /** Another Session has taken over the save files (the app was opened again): never write over its saves. */
+  private checkLock(): void {
+    if (this.lock && !this.lock.held()) {
+      throw new StorageError('Workout was opened again in another window, so this one stopped saving. Close it and use the other one.')
+    }
   }
 
   /** The whole database as an image — for backups (phase 3). */

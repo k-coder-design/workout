@@ -2,7 +2,7 @@
 
 **Status: approved 28.11.2026 (phase 0).** The tables below are built in phase 2 (library and plans — built, migration 2), phase 3 (workouts — built, migration 3), phase 4 (cardio — built, migration 4) and phase 7 (body).
 
-Storage (W5): one SQLite database, kept in memory in a Web Worker and written after every change to one of two save files on the phone in turn (`src/core/storage/saves.ts`). Not encrypted (W3).
+Storage (W5): one SQLite database, kept in memory in a Web Worker and written after every change to one of two save files on the phone in turn (`src/core/storage/saves.ts`); each save is read back before the next goes to the other file, and only the Worker holding the save lock writes (W37). Not encrypted (W3).
 
 ## Conventions
 

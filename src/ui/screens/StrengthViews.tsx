@@ -3,7 +3,7 @@ import type { ExerciseKind, ExerciseProgress, LeadChange, ProgressHistoryPoint, 
 import { LineChart } from '../components/LineChart'
 import { ErrorNote, Page, Segmented, useLoad } from '../components/controls'
 import { api } from '../lib/client'
-import { bestSet, changeLabel, clock, kg, localToday, PERIOD_LONG, PERIOD_SHORT, plural, shortDate, signed } from '../lib/format'
+import { bestSet, bestSetLines, changeLabel, clock, kg, localToday, PERIOD_LONG, PERIOD_SHORT, plural, shortDate, signed } from '../lib/format'
 import type { Navigate } from '../navigation'
 
 const PERIODS: ProgressPeriod[] = ['4w', '3m', 'all']
@@ -32,9 +32,9 @@ function Spark({ values }: { values: number[] }) {
   const lo = Math.min(...values)
   const hi = Math.max(...values)
   const y = (v: number) => (hi === lo ? 12 : 3 + ((hi - v) / (hi - lo)) * 18)
-  const points = values.map((v, i) => `${2 + (i * 60) / (values.length - 1)},${y(v)}`).join(' ')
+  const points = values.map((v, i) => `${2 + (i * 52) / (values.length - 1)},${y(v)}`).join(' ')
   return (
-    <svg className="spark" aria-hidden="true" width="64" height="24" viewBox="0 0 64 24">
+    <svg className="spark" aria-hidden="true" width="56" height="24" viewBox="0 0 56 24">
       <polyline points={points} />
     </svg>
   )
@@ -119,6 +119,17 @@ export function StrengthOverviewView({ version, navigate }: { version: number; n
   )
 }
 
+/** The best set in two lines, weight over reps, each with its unit (W42). */
+function BestSet({ point, kind }: { point: ProgressPoint; kind: ExerciseKind }) {
+  const [main, sub] = bestSetLines(point, kind)
+  return (
+    <span className="best-set">
+      <b>{main}</b>
+      {sub && <span className="muted small">{sub}</span>}
+    </span>
+  )
+}
+
 function OverviewRow({ row, onOpen }: { row: StrengthOverviewRow; onOpen: () => void }) {
   return (
     <button type="button" className="list-row overview-row" onClick={onOpen}>
@@ -127,8 +138,8 @@ function OverviewRow({ row, onOpen }: { row: StrengthOverviewRow; onOpen: () => 
         {row.records > 0 && <Star />}
       </span>
       <Spark values={row.spark} />
-      <span className="overview-value">
-        <b>{bestSet(row.latest, row.exercise.kind, true)}</b>
+      <BestSet point={row.latest} kind={row.exercise.kind} />
+      <span className="overview-change">
         <Change change={row.change} />
       </span>
     </button>
@@ -304,7 +315,7 @@ function TableMode({ progress, navigate }: { progress: ExerciseProgress; navigat
           <button key={p.workoutId} type="button" className="history-row" onClick={() => navigate({ type: 'workout', id: p.workoutId })}>
             <span className="muted">{shortDate(p.date)}</span>
             <span className="history-best">
-              <b>{bestSet(p, progress.exercise.kind, true)}</b>
+              <BestSet point={p} kind={progress.exercise.kind} />
               {p.record && <Star />}
             </span>
             <span>{p.sets}</span>

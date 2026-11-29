@@ -42,7 +42,7 @@ const epochDay = (date: string): number => {
   return Date.UTC(y, m - 1, d) / 86_400_000
 }
 const fromEpochDay = (n: number): string => new Date(n * 86_400_000).toISOString().slice(0, 10)
-const daysBetween = (from: string, to: string): number => epochDay(to) - epochDay(from)
+export const daysBetween = (from: string, to: string): number => epochDay(to) - epochDay(from)
 export const addDays = (date: string, days: number): string => fromEpochDay(epochDay(date) + days)
 /** The Monday of a date's week (weeks start on Monday). Day 0 of the epoch, 1970-01-01, was a Thursday. */
 export const mondayOf = (date: string): string => {

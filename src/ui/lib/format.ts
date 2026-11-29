@@ -231,11 +231,21 @@ export const PERIOD_SHORT: Record<ProgressPeriod, string> = { '4w': '4 wk', '3m'
 export const PERIOD_LONG: Record<ProgressPeriod, string> = { '4w': 'the last 4 weeks', '3m': 'the last 3 months', all: 'all time' }
 
 /** The best set as it's said (W39): "52.5 kg × 9", "+10 kg × 8" (bodyweight), "8 reps", or the longest time. */
-export function bestSet(p: ProgressPoint, kind: ExerciseKind, short = false): string {
+export function bestSet(p: ProgressPoint, kind: ExerciseKind): string {
   if (kind === 'timed') return p.longestS === null ? '—' : clock(p.longestS)
   if (p.topWeightKg === null) return p.bestReps === null ? '—' : plural(p.bestReps, 'rep')
-  const weight = `${kind === 'bodyweight' ? '+' : ''}${kg(p.topWeightKg)}${short ? '' : ' kg'}`
-  return p.bestReps === null ? `${weight}${short ? ' kg' : ''}` : `${weight} × ${p.bestReps}`
+  const weight = `${kind === 'bodyweight' ? '+' : ''}${kg(p.topWeightKg)} kg`
+  return p.bestReps === null ? weight : `${weight} × ${p.bestReps}`
+}
+
+/**
+ * The best set as two lines for lists (W42), each with its unit: ["52.5 kg", "10 reps"]; bodyweight
+ * ["+10 kg", "8 reps"] or ["12 reps", null]; timed ["1:30", null].
+ */
+export function bestSetLines(p: ProgressPoint, kind: ExerciseKind): [string, string | null] {
+  if (kind === 'timed') return [p.longestS === null ? '—' : clock(p.longestS), null]
+  if (p.topWeightKg === null) return [p.bestReps === null ? '—' : plural(p.bestReps, 'rep'), null]
+  return [`${kind === 'bodyweight' ? '+' : ''}${kg(p.topWeightKg)} kg`, p.bestReps === null ? null : plural(p.bestReps, 'rep')]
 }
 
 /** "↑ +2.5 kg", "↓ −1 rep", "→ same", "↑ +15 s". */

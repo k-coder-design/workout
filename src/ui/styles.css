@@ -2261,7 +2261,7 @@ html[data-design='lines'] .line-chart .marker {
 }
 
 .spark {
-  width: 64px;
+  width: 56px;
   height: 24px;
   flex-shrink: 0;
 }
@@ -2274,14 +2274,30 @@ html[data-design='lines'] .line-chart .marker {
   stroke-linecap: round;
 }
 
-.overview-value {
-  width: 92px;
-  flex-shrink: 0;
+/* The best set, weight over reps (W42). */
+.best-set {
   display: flex;
   flex-direction: column;
+  line-height: 1.2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.overview-row .best-set {
+  width: 76px;
+  flex-shrink: 0;
   align-items: flex-end;
   text-align: right;
-  font-variant-numeric: tabular-nums;
+}
+
+.history-best .best-set {
+  min-width: 64px;
+}
+
+.overview-change {
+  width: 74px;
+  flex-shrink: 0;
+  text-align: right;
 }
 
 /* The arrow and the words carry the direction; the colour only helps. */
@@ -2387,4 +2403,12 @@ html[data-design='lines'] .line-chart .marker {
   display: flex;
   align-items: center;
   gap: 4px;
+}
+
+/* ——— Backup reminder on Today (W41) ——— */
+
+.backup-reminder {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }

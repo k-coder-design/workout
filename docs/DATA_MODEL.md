@@ -220,7 +220,7 @@ Rules (W32): each machine has one library exercise, the oldest non-archived `car
 
 ## Settings
 
-`settings(key TEXT PK, value TEXT)`: `first_opened_on`, `last_backup_on` (the day of the last saved backup); later the reminder. No theme: the app is dark only (W19); the `theme` key written by phase 0 is ignored.
+`settings(key TEXT PK, value TEXT)`: `first_opened_on`; `last_backup_on` (the day of the last backup file shared or downloaded, W41); for the backup reminder (W41), `changed_since_backup` (`1` once anything is added, changed or deleted after the last backup — every write but the backup ones and the snooze) and `backup_snoozed_until` (the day "Not now" ends). A backup file carries all three as if just backed up: that day, nothing changed, no snooze. No schema change: plain keys. No theme: the app is dark only (W19); the `theme` key written by phase 0 is ignored.
 
 ## Analytics (phase 6, W36, W39) — computed, never stored
 

@@ -78,16 +78,22 @@ describe('session and saves', () => {
     expect(await decodeSave(save)).toBeNull()
   })
 
-  it('a backup restores everything and remembers its date; damaged or foreign files are refused', async () => {
+  it('a backup restores everything and remembers its date once saved; damaged or foreign files are refused', async () => {
     const first = await start()
     first.handlers()['exercises.create'](PRESS)
     const backup = await first.handlers()['backup.create']('2026-11-28')
+    // Made but not shared yet (the Share sheet may be cancelled): this phone has no backup until it is (W41).
+    expect(first.handlers()['settings.get']().lastBackupOn).toBeNull()
+    first.handlers()['backup.saved']('2026-11-28')
     expect(first.handlers()['settings.get']().lastBackupOn).toBe('2026-11-28')
 
     const other = await start()
     expect(other.handlers()['exercises.list']()).toEqual([])
     await other.handlers()['backup.restore'](backup)
     expect(other.handlers()['exercises.list']().map((e) => e.name)).toEqual(['Bench press'])
+    // The restored data is the backup: it knows its date, and nothing in it is new since.
+    expect(other.handlers()['settings.get']().lastBackupOn).toBe('2026-11-28')
+    expect(other.handlers()['settings.backupReminder']('2026-12-30').due).toBe(false)
 
     const damaged = backup.slice()
     damaged[damaged.length - 1] = (damaged[damaged.length - 1] ?? 0) ^ 0xff

@@ -61,10 +61,21 @@ export class Session {
     })
   }
 
-  /** A backup file of everything; remembers the date so More can show it. */
+  /**
+   * A backup file of everything, marked as backed up on `today` inside the file. This phone counts it as a backup
+   * only once the file was shared or downloaded (`backup.saved`, W41), so a cancelled Share sheet changes nothing.
+   */
   private async backup(today: string): Promise<Uint8Array> {
-    new SettingsService(this.context).markBackup(today)
-    return encodeBackup(this.memory.serialize(), SCHEMA_VERSION)
+    const settings = new SettingsService(this.context)
+    const before = settings.backupState()
+    settings.markBackup(today)
+    let image: Uint8Array
+    try {
+      image = this.memory.serialize()
+    } finally {
+      settings.putBackupState(before)
+    }
+    return encodeBackup(image, SCHEMA_VERSION)
   }
 
   /** Replaces everything with a backup, after checking it opens as a Workout database. Saved by the caller. */

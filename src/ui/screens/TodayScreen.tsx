@@ -1,6 +1,7 @@
 import type { PlanDay } from '../../shared/types'
 import { Icon } from '../components/Icon'
 import { ErrorNote, useAction, useLoad } from '../components/controls'
+import { useSaveBackup } from '../lib/backup'
 import { api } from '../lib/client'
 import { ago, cardioLine, hasTargets, localToday, longDate, MACHINE_SHORT, plural, shortDate, targetText } from '../lib/format'
 import type { Navigate, Tab } from '../navigation'
@@ -37,6 +38,7 @@ export function TodayScreen({ version, openTab, navigate, onChanged }: { version
         <h1>Today</h1>
       </div>
       <ErrorNote error={currentError ?? error ?? start.error} />
+      <BackupReminder version={version} onChanged={onChanged} />
 
       {current ? (
         <section className="card next-day focus">
@@ -140,5 +142,50 @@ export function TodayScreen({ version, openTab, navigate, onChanged }: { version
         </section>
       )}
     </div>
+  )
+}
+
+/**
+ * A week of changes not in a backup (W41): Save a backup right here, or Not now for three days. After saving, the
+ * card stays with the result until Today is left, so a refused Share sheet can still be tapped through.
+ */
+function BackupReminder({ version, onChanged }: { version: number; onChanged: () => void }) {
+  const { data: reminder } = useLoad(() => api('settings.backupReminder', localToday()), [version], 'settings.backupReminder')
+  const backup = useSaveBackup(onChanged)
+  const snooze = useAction()
+  if (!reminder?.due && !backup.message && !backup.error) return null
+  const notNow = () =>
+    void snooze.run(async () => {
+      await api('settings.snoozeBackupReminder', localToday())
+      onChanged()
+    })
+  return (
+    <section className="card backup-reminder" aria-label="Backup reminder">
+      {backup.message ? (
+        <p className={backup.saved ? '' : 'muted small'}>{backup.message}</p>
+      ) : (
+        <p>
+          <b>{reminder?.lastBackupOn && reminder.days !== null ? `Last backup ${plural(reminder.days, 'day')} ago.` : 'No backup yet.'}</b>{' '}
+          <span className="muted">Removing the Home Screen icon deletes everything — save a copy to Files.</span>
+        </p>
+      )}
+      {backup.pending ? (
+        <button type="button" className="button primary wide" disabled={backup.busy} onClick={backup.share}>
+          Share the backup file
+        </button>
+      ) : (
+        !backup.saved && (
+          <div className="confirm-actions">
+            <button type="button" className="button" disabled={backup.busy || snooze.busy} onClick={notNow}>
+              Not now
+            </button>
+            <button type="button" className="button primary" disabled={backup.busy} onClick={backup.save}>
+              Save a backup
+            </button>
+          </div>
+        )
+      )}
+      <ErrorNote error={backup.error ?? snooze.error} />
+    </section>
   )
 }

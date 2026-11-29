@@ -7,6 +7,15 @@ export interface Settings {
   lastBackupOn: string | null
 }
 
+/** Whether Today should remind to save a backup (W41). */
+export interface BackupReminder {
+  due: boolean
+  /** Local date of the last backup, or null when there has been none. */
+  lastBackupOn: string | null
+  /** Whole days since the last backup, or since the app was first opened when there has been none. */
+  days: number | null
+}
+
 export interface AppStatus {
   schemaVersion: number
   /** How many times the database has been saved on this phone. */

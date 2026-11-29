@@ -1,43 +1,21 @@
 import { useRef, useState } from 'react'
 import { version as appVersion } from '../../../package.json'
 import { Icon } from '../components/Icon'
-import { clearCache, Confirm, ErrorNote, useAction, useLoad } from '../components/controls'
+import { clearCache, Confirm, ErrorNote, useLoad } from '../components/controls'
+import { useSaveBackup } from '../lib/backup'
 import { api } from '../lib/client'
 import { DESIGNS, readDesign, saveDesign, type Design } from '../lib/design'
-import { localToday, plural, shortDate } from '../lib/format'
+import { plural, shortDate } from '../lib/format'
 import type { Navigate } from '../navigation'
-
-/** Saves a file through the Share sheet (Save to Files, AirDrop…) where the phone offers it, else downloads it. */
-async function saveFile(file: File): Promise<'shared' | 'downloaded' | 'cancelled' | 'needs-tap'> {
-  if (navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] })
-      return 'shared'
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return 'cancelled'
-      // iOS opens the Share sheet only right after a tap; preparing the file can use that moment up.
-      if (error instanceof DOMException && error.name === 'NotAllowedError') return 'needs-tap'
-      throw error
-    }
-  }
-  const url = URL.createObjectURL(file)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = file.name
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
-  return 'downloaded'
-}
 
 /** More: the library, backups (W3), units and the version. */
 export function MoreScreen({ version, navigate, onChanged }: { version: number; navigate: Navigate; onChanged: () => void }) {
   const { data: exercises } = useLoad(() => api('exercises.list'), [version], 'exercises.list')
   const { data: status } = useLoad(() => api('app.status'), [version], 'app.status')
   const { data: settings } = useLoad(() => api('settings.get'), [version], 'settings.get')
-  const backup = useAction()
-  const [message, setMessage] = useState<string | null>(null)
+  const backup = useSaveBackup(onChanged)
+  const { message, setMessage, pending } = backup
   const [restoreFile, setRestoreFile] = useState<{ name: string; bytes: Uint8Array } | null>(null)
-  const [pending, setPending] = useState<File | null>(null)
   const picker = useRef<HTMLInputElement>(null)
   const [design, setDesign] = useState<Design>(readDesign)
   const choose = (next: Design) => {
@@ -45,26 +23,6 @@ export function MoreScreen({ version, navigate, onChanged }: { version: number; 
     setDesign(next)
   }
 
-  const deliver = async (file: File) => {
-    const result = await saveFile(file)
-    setPending(result === 'needs-tap' ? file : null)
-    setMessage(
-      result === 'needs-tap'
-        ? 'The backup is ready — tap “Share the backup file” to save it.'
-        : result === 'cancelled'
-          ? 'Not saved. Tap “Save a backup” again when you are ready.'
-          : 'Backup saved. Keep it in Files or iCloud Drive, off this phone.'
-    )
-  }
-  const share = (file: File) => void backup.run(() => deliver(file))
-  const save = () =>
-    void backup.run(async () => {
-      setMessage(null)
-      const today = localToday()
-      const bytes = await api('backup.create', today)
-      onChanged()
-      await deliver(new File([bytes as Uint8Array<ArrayBuffer>], `workout-${today}.workouts`, { type: 'application/octet-stream' }))
-    })
   const restore = () =>
     void backup
       .run(async () => {
@@ -112,11 +70,11 @@ export function MoreScreen({ version, navigate, onChanged }: { version: number; 
           Removing the Home Screen icon deletes everything in the app — a backup file is the only copy elsewhere.
         </p>
         {pending ? (
-          <button type="button" className="button primary" disabled={backup.busy} onClick={() => share(pending)}>
+          <button type="button" className="button primary" disabled={backup.busy} onClick={backup.share}>
             Share the backup file
           </button>
         ) : (
-          <button type="button" className="button primary" disabled={backup.busy} onClick={save}>
+          <button type="button" className="button primary" disabled={backup.busy} onClick={backup.save}>
             Save a backup
           </button>
         )}

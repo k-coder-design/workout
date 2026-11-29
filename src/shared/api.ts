@@ -28,6 +28,7 @@ import type {
   PlanSummary,
   NextNote,
   SetInput,
+  BackupReminder,
   Settings,
   StartWorkoutInput,
   Workout,
@@ -43,6 +44,10 @@ import type {
 export interface ApiContract {
   'app.status'(): AppStatus
   'settings.get'(): Settings
+  /** Whether to remind to save a backup on `today` (W41). */
+  'settings.backupReminder'(today: string): BackupReminder
+  /** "Not now": hides the backup reminder for a few days. */
+  'settings.snoozeBackupReminder'(today: string): void
 
   'exercises.list'(query?: ExerciseQuery): ExerciseSummary[]
   'exercises.get'(id: string): Exercise
@@ -123,8 +128,10 @@ export interface ApiContract {
   'body.updateType'(id: string, input: MeasurementTypeInput): MeasurementType
   'body.setTypeArchived'(id: string, archived: boolean): MeasurementType
 
-  /** A backup file of everything (W3); `today` is the phone's local date, remembered as the last backup. */
+  /** A backup file of everything (W3), marked inside as made on `today` (the phone's local date). */
   'backup.create'(today: string): Promise<Uint8Array>
+  /** The file was shared or downloaded: remembered as the last backup, and the reminder starts over (W41). */
+  'backup.saved'(today: string): void
   /** Replaces everything with a backup file after checking it. */
   'backup.restore'(bytes: Uint8Array): Promise<void>
 }
@@ -136,6 +143,7 @@ export type ApiHandlers = { [M in ApiMethod]: (...args: Parameters<ApiContract[M
 const READ_METHODS: readonly ApiMethod[] = [
   'app.status',
   'settings.get',
+  'settings.backupReminder',
   'exercises.list',
   'exercises.get',
   'plans.list',
@@ -155,11 +163,14 @@ const READ_METHODS: readonly ApiMethod[] = [
   'progress.cardio',
   'body.types',
   'body.entries',
-  'body.day'
+  'body.day',
+  // Makes a file but leaves this phone's data as it was (W41).
+  'backup.create'
 ]
 
 /** Methods that change data: the Worker saves the database after each of them. */
 export const WRITE_METHODS: ReadonlySet<ApiMethod> = new Set<ApiMethod>([
+  'settings.snoozeBackupReminder',
   'exercises.create',
   'exercises.update',
   'exercises.setKind',
@@ -202,7 +213,7 @@ export const WRITE_METHODS: ReadonlySet<ApiMethod> = new Set<ApiMethod>([
   'body.createType',
   'body.updateType',
   'body.setTypeArchived',
-  'backup.create',
+  'backup.saved',
   'backup.restore'
 ])
 

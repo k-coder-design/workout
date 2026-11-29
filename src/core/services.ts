@@ -1,4 +1,4 @@
-import type { ApiHandlers } from '../shared/api'
+import { WRITE_METHODS, type ApiHandlers, type ApiMethod } from '../shared/api'
 import type { AppStatus } from '../shared/types'
 import { BodyService } from './domain/body'
 import { CardioService } from './domain/cardio'
@@ -21,7 +21,26 @@ const unavailable = async (): Promise<never> => {
   throw new Error('Backups are not available here')
 }
 
+/** Writes that leave the data as it is in a backup: the reminder itself, a backup and a restore (W41). */
+const NOT_CHANGES: ReadonlySet<ApiMethod> = new Set<ApiMethod>(['settings.snoozeBackupReminder', 'backup.saved', 'backup.restore'])
+
 export function createHandlers(ctx: Context, app: AppControl): ApiHandlers {
+  const handlers = domainHandlers(ctx, app)
+  // Every other write marks the data as changed since the last backup, for the reminder (W41).
+  const settings = new SettingsService(ctx)
+  for (const method of WRITE_METHODS) {
+    if (NOT_CHANGES.has(method)) continue
+    const run = handlers[method] as (...args: unknown[]) => unknown
+    ;(handlers as Record<ApiMethod, unknown>)[method] = (...args: unknown[]) => {
+      const result = run(...args)
+      settings.markChanged()
+      return result
+    }
+  }
+  return handlers
+}
+
+function domainHandlers(ctx: Context, app: AppControl): ApiHandlers {
   const settings = new SettingsService(ctx)
   const exercises = new ExerciseService(ctx)
   const plans = new PlanService(ctx)
@@ -32,6 +51,8 @@ export function createHandlers(ctx: Context, app: AppControl): ApiHandlers {
   return {
     'app.status': () => app.status(),
     'settings.get': () => settings.get(),
+    'settings.backupReminder': (today) => settings.backupReminder(today),
+    'settings.snoozeBackupReminder': (today) => settings.snoozeBackupReminder(today),
 
     'exercises.list': (query) => exercises.list(query),
     'exercises.get': (id) => exercises.get(id),
@@ -102,6 +123,7 @@ export function createHandlers(ctx: Context, app: AppControl): ApiHandlers {
     'body.setTypeArchived': (id, archived) => body.setTypeArchived(id, archived),
 
     'backup.create': (today) => (app.backup ? app.backup(today) : unavailable()),
+    'backup.saved': (today) => settings.markBackup(today),
     'backup.restore': (bytes) => (app.restore ? app.restore(bytes) : unavailable())
   }
 }

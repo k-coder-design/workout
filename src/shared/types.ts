@@ -318,10 +318,77 @@ export interface ProgressPoint {
   sets: number
 }
 
+/** The span Progress looks at (W39): the last 4 weeks, 3 months, or everything. */
+export const PROGRESS_PERIODS = ['4w', '3m', 'all'] as const
+export type ProgressPeriod = (typeof PROGRESS_PERIODS)[number]
+
+/**
+ * The number an exercise is followed by (W39): the best set (top weight, then reps at it; reps alone without weight),
+ * or the longest set for timed exercises.
+ */
+export type ProgressLead = 'set' | 'time'
+
+/** How a workout compares with an earlier one, by the lead number: the weight decides first, then the reps. */
+export interface LeadChange {
+  direction: 'up' | 'same' | 'down'
+  /** Set when the top weight differs. */
+  weightKg: number | null
+  /** Set when the weight is the same (or there is none) and the reps differ. */
+  reps: number | null
+  /** For timed exercises. */
+  seconds: number | null
+}
+
+export interface ProgressHistoryPoint extends ProgressPoint {
+  /** Against the workout before; null for the first. */
+  change: LeadChange | null
+  /** A personal record was set in this workout. */
+  record: boolean
+}
+
 export interface ExerciseProgress {
   exercise: ExerciseSummary
-  /** Oldest first. */
-  points: ProgressPoint[]
+  lead: ProgressLead
+  period: ProgressPeriod
+  /** The first day of the period; null for everything. */
+  from: string | null
+  /** The workouts in the period, oldest first. */
+  points: ProgressHistoryPoint[]
+  /** The last workout before the period (the first ever for everything), the period's change is measured from it. */
+  baseline: ProgressPoint | null
+  /** The latest workout against the baseline; null with a single workout. */
+  change: LeadChange | null
+  /** Workouts before the period. */
+  earlier: number
+}
+
+/** One exercise in the Strength overview (W39). */
+export interface StrengthOverviewRow {
+  exercise: ExerciseSummary
+  lead: ProgressLead
+  latest: ProgressPoint
+  /** The latest workout against the last one before the period (or the first in it); null when it's the first ever. */
+  change: LeadChange | null
+  /** The lead number of each workout in the period, oldest first, for the mini line. */
+  spark: number[]
+  sessions: number
+  records: number
+}
+
+export interface StrengthOverview {
+  period: ProgressPeriod
+  from: string | null
+  to: string
+  /** Finished workouts in the period with counted sets. */
+  workouts: number
+  /** Exercises done in the period, the most recently done first. */
+  rows: StrengthOverviewRow[]
+  /** Exercises done before but not in the period. */
+  resting: Array<{ exercise: ExerciseSummary; lastDate: string }>
+  up: number
+  same: number
+  down: number
+  records: number
 }
 
 /** A new best (W36): a heavier top weight than ever before, or more reps at a weight done before. */
@@ -352,6 +419,43 @@ export interface CardioPoint {
   workoutId: string
   date: string
   details: CardioDetails
+}
+
+/** Body (phase 7, W16, W38). */
+export const MEASUREMENT_UNITS = ['kg', 'cm', '%'] as const
+export type MeasurementUnit = (typeof MEASUREMENT_UNITS)[number]
+
+export interface MeasurementType {
+  id: string
+  name: string
+  unit: MeasurementUnit
+  archived: boolean
+}
+
+export interface MeasurementEntry {
+  id: string
+  typeId: string
+  date: string
+  value: number
+}
+
+/** A type with its first and latest values, for the Body list. */
+export interface BodyTypeSummary {
+  type: MeasurementType
+  entries: number
+  first: MeasurementEntry | null
+  latest: MeasurementEntry | null
+}
+
+/** The values typed for one day; null clears that type's value for the day. */
+export interface BodyDayInput {
+  date: string
+  values: Array<{ typeId: string; value: number | null }>
+}
+
+export interface MeasurementTypeInput {
+  name: string
+  unit: MeasurementUnit
 }
 
 export type ErrorCode = 'VALIDATION' | 'NOT_FOUND' | 'INTERNAL' | 'STORAGE' | 'MISSING'

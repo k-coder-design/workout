@@ -112,4 +112,49 @@ describe('progress (phase 6, W36)', () => {
       ['2026-11-18', 2600]
     ])
   })
+
+  it('one exercise over a period: each workout against the one before, records marked, the change from the last workout before', () => {
+    const a = api()
+    log(a, '2026-08-03', 'Row', [set(20, 10)]) // long before
+    log(a, '2026-10-26', 'Row', [set(25, 10)]) // before the 4 weeks
+    log(a, '2026-11-05', 'Row', [set(27.5, 8)]) // heavier: a record
+    log(a, '2026-11-12', 'Row', [set(27.5, 7)]) // one rep fewer
+    log(a, '2026-11-19', 'Row', [set(25, 12)]) // lighter, a reps record at 25
+    const id = idOf(a, 'Row')
+    const p = a['progress.exercise'](id, '2026-11-28', '4w')
+    expect([p.lead, p.from, p.earlier, p.baseline?.date]).toEqual(['set', '2026-11-01', 2, '2026-10-26'])
+    expect(p.points.map((x) => [x.date, x.change?.direction, x.change?.weightKg, x.change?.reps, x.record])).toEqual([
+      ['2026-11-05', 'up', 2.5, null, true],
+      ['2026-11-12', 'down', null, -1, false],
+      ['2026-11-19', 'down', -2.5, null, true]
+    ])
+    // 25 × 12 against 25 × 10 before the period: same weight, 2 more reps.
+    expect(p.change).toEqual({ direction: 'up', weightKg: null, reps: 2, seconds: null })
+    // Everything: measured from the first workout ever.
+    const all = a['progress.exercise'](id)
+    expect([all.points.length, all.baseline?.date, all.change?.weightKg]).toEqual([5, '2026-08-03', 5])
+    expect(() => a['progress.exercise'](id, '2026-11-28', 'week' as never)).toThrow(/Period/)
+  })
+
+  it('the overview: exercises done in the period with their change and records, the rest resting', () => {
+    const a = api()
+    log(a, '2026-10-01', 'Squat', [set(60, 8)])
+    log(a, '2026-10-20', 'Row', [set(25, 10)])
+    log(a, '2026-11-10', 'Row', [set(27.5, 10)])
+    log(a, '2026-11-24', 'Row', [set(27.5, 11)])
+    a['exercises.create']({ name: 'Plank', kind: 'timed', cardioMachine: null, muscleGroup: null, description: null, links: [] })
+    log(a, '2026-11-12', 'Plank', [set(null, null, { durationS: 60 })])
+    log(a, '2026-11-26', 'Plank', [set(null, null, { durationS: 50 })])
+    log(a, '2026-11-27', 'Press', [set(20, 8)]) // the first time: no change
+    const o = a['progress.overview']('2026-11-28', '4w')
+    expect(o.rows.map((r) => [r.exercise.name, r.lead, r.change?.direction, r.spark, r.sessions, r.records])).toEqual([
+      ['Press', 'set', undefined, [20], 1, 0],
+      ['Plank', 'time', 'down', [60, 50], 2, 0],
+      ['Row', 'set', 'up', [27.5, 27.5], 2, 2]
+    ])
+    expect(o.rows[1]!.change?.seconds).toBe(-10)
+    expect(o.resting.map((r) => [r.exercise.name, r.lastDate])).toEqual([['Squat', '2026-10-01']])
+    expect([o.from, o.workouts, o.up, o.same, o.down, o.records]).toEqual(['2026-11-01', 5, 1, 0, 1, 2])
+    expect(a['progress.overview']('2026-11-28', 'all').rows).toHaveLength(4)
+  })
 })

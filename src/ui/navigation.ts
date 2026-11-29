@@ -29,5 +29,11 @@ export type Overlay =
   | { type: 'cardio'; date?: string }
   /** Logging a workout or cardio on a chosen day, from the Calendar. */
   | { type: 'logDay'; date: string }
+  /** One exercise's progress (W39), from Progress → Strength. */
+  | { type: 'progressExercise'; id: string }
+  /** Body (phase 7): the page from More, a day's measurements, a measurement type (id null — a new one). */
+  | { type: 'body' }
+  | { type: 'bodyDay'; date: string }
+  | { type: 'bodyType'; id: string | null }
 
 export type Navigate = (overlay: Overlay) => void

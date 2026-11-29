@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { rememberTab, tabAfterUpdate } from '../offline'
 import { Icon, type IconName } from './components/Icon'
-import { errorText } from './components/controls'
+import { errorText, Page } from './components/controls'
 import { api, ApiError } from './lib/client'
 import type { Overlay, Tab } from './navigation'
+import { BodyDaySheet, BodyTypeSheet } from './screens/BodySheets'
+import { BodyView } from './screens/BodyView'
 import { CalendarScreen } from './screens/CalendarScreen'
 import { CardioPage } from './screens/CardioPage'
 import { DaySheet } from './screens/DaySheet'
@@ -16,6 +18,7 @@ import { MoreScreen } from './screens/MoreScreen'
 import { PlanScreen } from './screens/PlanScreen'
 import { PlanSheet } from './screens/PlanSheet'
 import { ProgressScreen } from './screens/ProgressScreen'
+import { StrengthExercisePage } from './screens/StrengthViews'
 import { TodayScreen } from './screens/TodayScreen'
 import { WorkoutPage } from './screens/WorkoutPage'
 import { PickNameSheet, SetSheet, WorkoutDetailsSheet, WorkoutExercisesSheet, WorkoutTextSheet } from './screens/WorkoutSheets'
@@ -145,6 +148,19 @@ function OverlayView({ overlay, version, push, pop, changed }: { overlay: Overla
       return <WorkoutExercisesSheet id={overlay.id} current={overlay.current} onPick={overlay.onPick} onClose={pop} />
     case 'logDay':
       return <LogDaySheet date={overlay.date} navigate={push} onClose={pop} onChanged={changed} />
+    case 'progressExercise':
+      return <StrengthExercisePage id={overlay.id} version={version} navigate={push} onBack={pop} />
+    case 'body':
+      return (
+        <Page back="More" onBack={pop}>
+          <h1>Body</h1>
+          <BodyView version={version} navigate={push} />
+        </Page>
+      )
+    case 'bodyDay':
+      return <BodyDaySheet date={overlay.date} onClose={pop} onChanged={changed} />
+    case 'bodyType':
+      return <BodyTypeSheet id={overlay.id} onClose={pop} onChanged={changed} />
     case 'cardio':
       return (
         <CardioPage

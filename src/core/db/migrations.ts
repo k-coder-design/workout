@@ -145,6 +145,32 @@ const MIGRATIONS: string[] = [
     avg_heart_rate INTEGER,
     calories INTEGER
   );
+  `,
+  // 5 — body (phase 7, W16, W38): measurement types, seeded, and one value per type per day.
+  `
+  CREATE TABLE measurement_types (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    unit TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    archived INTEGER NOT NULL DEFAULT 0
+  );
+  INSERT INTO measurement_types (id, name, unit, position) VALUES
+    ('body-weight', 'Body weight', 'kg', 1),
+    ('waist', 'Waist', 'cm', 2),
+    ('hips', 'Hips', 'cm', 3),
+    ('chest', 'Chest', 'cm', 4),
+    ('thigh', 'Thigh', 'cm', 5),
+    ('arm', 'Arm', 'cm', 6);
+
+  CREATE TABLE measurements (
+    id TEXT PRIMARY KEY,
+    type_id TEXT NOT NULL REFERENCES measurement_types (id) ON DELETE CASCADE,
+    date TEXT NOT NULL,
+    value REAL NOT NULL,
+    note TEXT
+  );
+  CREATE UNIQUE INDEX measurements_type_date ON measurements (type_id, date);
   `
 ]
 

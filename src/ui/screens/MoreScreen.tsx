@@ -90,12 +90,13 @@ export function MoreScreen({ version, navigate, onChanged }: { version: number; 
           </span>
           <Icon name="forward" size={18} />
         </button>
-        <div className="list-row static">
+        <button type="button" className="list-row" onClick={() => navigate({ type: 'body' })}>
           <span className="row-text">
             <span className="list-name">Body</span>
-            <span className="muted small">Weight and measurements — coming later</span>
+            <span className="muted small">Weight and measurements</span>
           </span>
-        </div>
+          <Icon name="forward" size={18} />
+        </button>
       </section>
 
       <section className="card focus">

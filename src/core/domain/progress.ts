@@ -4,6 +4,13 @@ import {
   type CardioPoint,
   type ExerciseKind,
   type ExerciseProgress,
+  type LeadChange,
+  PROGRESS_PERIODS,
+  type ProgressHistoryPoint,
+  type ProgressLead,
+  type ProgressPeriod,
+  type StrengthOverview,
+  type StrengthOverviewRow,
   type MuscleGroup,
   type PersonalRecord,
   type PlanAdherence,
@@ -20,6 +27,8 @@ import { addDays, FROM_PLAN, validDate } from './workouts'
 const E1RM_MAX_REPS = 12
 /** Plan vs actual looks back this many days, today included. */
 const ADHERENCE_DAYS = 28
+/** Days in each period, today included (W39); everything has no start. */
+const PERIOD_DAYS: Record<ProgressPeriod, number | null> = { '4w': 28, '3m': 91, all: null }
 
 interface SetRow {
   workout_id: string
@@ -45,6 +54,33 @@ type CountedSet = Pick<SetRow, 'weight_kg' | 'reps' | 'duration_s'>
 const round1 = (value: number): number => Math.round(value * 10) / 10
 const maxOf = (values: number[]): number | null => (values.length === 0 ? null : Math.max(...values))
 const sumOf = (values: number[]): number | null => (values.length === 0 ? null : values.reduce((a, b) => a + b, 0))
+
+const round2 = (value: number): number => Math.round(value * 100) / 100
+
+export const leadOf = (kind: ExerciseKind): ProgressLead => (kind === 'timed' ? 'time' : 'set')
+
+/** The number the chart and the mini line follow: the top weight (reps without weight), or the longest set. */
+export function leadValue(lead: ProgressLead, p: ProgressPoint): number | null {
+  if (lead === 'time') return p.longestS
+  return p.topWeightKg ?? p.bestReps
+}
+
+/** `b` against the earlier `a` (W39): a heavier or lighter top weight decides, then the reps at it; time for timed. */
+export function compareLead(lead: ProgressLead, a: ProgressPoint, b: ProgressPoint): LeadChange | null {
+  const direction = (delta: number): LeadChange['direction'] => (delta > 0 ? 'up' : delta < 0 ? 'down' : 'same')
+  if (lead === 'time') {
+    if (a.longestS === null || b.longestS === null) return null
+    const seconds = b.longestS - a.longestS
+    return { direction: direction(seconds), weightKg: null, reps: null, seconds: seconds === 0 ? null : seconds }
+  }
+  if (a.topWeightKg !== null && b.topWeightKg !== null && a.topWeightKg !== b.topWeightKg) {
+    const weightKg = round2(b.topWeightKg - a.topWeightKg)
+    return { direction: direction(weightKg), weightKg, reps: null, seconds: null }
+  }
+  if (a.bestReps === null || b.bestReps === null) return null
+  const reps = b.bestReps - a.bestReps
+  return { direction: direction(reps), weightKg: null, reps: reps === 0 ? null : reps, seconds: null }
+}
 
 /** Epley's estimate; a single rep is the weight itself. */
 export const estimate1rm = (weightKg: number, reps: number): number => (reps === 1 ? weightKg : weightKg * (1 + reps / 30))
@@ -91,11 +127,82 @@ export class ProgressService {
     return rows.map((r) => ({ exercise: toSummary({ ...r, description: null }), sessions: r.sessions, lastDate: r.last_date }))
   }
 
-  /** Every finished workout's numbers for one exercise, oldest first. */
-  exercise(exerciseId: string): ExerciseProgress {
-    const row = this.ctx.db.prepare('SELECT id, name, kind, cardio_machine, muscle_group, archived FROM exercises WHERE id = ?').get(exerciseId) as ExerciseRow | undefined
-    if (!row) throw new DomainError('NOT_FOUND', 'Exercise not found')
-    return { exercise: toSummary({ ...row, description: null }), points: this.sessions(exerciseId).map((s) => pointOf(s.workoutId, s.date, s.sets)) }
+  /**
+   * One exercise's workouts in a period (W39), oldest first, each against the one before and marked when it set a
+   * record; the period's change runs from the last workout before it (the first ever for everything).
+   */
+  exercise(exerciseId: string, today?: string, period: ProgressPeriod = 'all'): ExerciseProgress {
+    const row = this.exerciseRow(exerciseId)
+    const from = this.periodFrom(today, period)
+    const lead = leadOf(row.kind)
+    const all = this.sessions(exerciseId).map((s) => pointOf(s.workoutId, s.date, s.sets))
+    const recordIds = new Set(this.recordsOf(row).map((r) => r.workoutId))
+    const points: ProgressHistoryPoint[] = []
+    all.forEach((p, i) => {
+      if (from !== null && p.date < from) return
+      const before = all[i - 1]
+      points.push({ ...p, change: before ? compareLead(lead, before, p) : null, record: recordIds.has(p.workoutId) })
+    })
+    const earlier = all.length - points.length
+    const baseline = from === null ? (all.length > 1 ? all[0]! : null) : (all[earlier - 1] ?? (points.length > 1 ? points[0]! : null))
+    const latest = points[points.length - 1]
+    return {
+      exercise: toSummary({ ...row, description: null }),
+      lead,
+      period,
+      from,
+      points,
+      baseline,
+      change: baseline && latest && baseline.workoutId !== latest.workoutId ? compareLead(lead, baseline, latest) : null,
+      earlier
+    }
+  }
+
+  /**
+   * Every exercise at once (W39): those done in the period, the most recently done first, each with its latest best
+   * set, the change since the last workout before the period (or the first in it), a mini line and its records; and
+   * those not done in it.
+   */
+  overview(today: string, period: ProgressPeriod): StrengthOverview {
+    const to = validDate(today)
+    const from = this.periodFrom(to, period)
+    const rows: StrengthOverviewRow[] = []
+    const resting: StrengthOverview['resting'] = []
+    const workouts = new Set<string>()
+    for (const e of this.exercises()) {
+      const progress = this.exercise(e.exercise.id, to, period)
+      const latest = progress.points[progress.points.length - 1]
+      if (!latest) {
+        resting.push({ exercise: e.exercise, lastDate: e.lastDate })
+        continue
+      }
+      for (const p of progress.points) workouts.add(p.workoutId)
+      rows.push({
+        exercise: progress.exercise,
+        lead: progress.lead,
+        latest,
+        change: progress.change,
+        spark: progress.points.flatMap((p) => {
+          const value = leadValue(progress.lead, p)
+          return value === null ? [] : [value]
+        }),
+        sessions: progress.points.length,
+        records: progress.points.filter((p) => p.record).length
+      })
+    }
+    const count = (direction: LeadChange['direction']) => rows.filter((r) => r.change?.direction === direction).length
+    return {
+      period,
+      from,
+      to,
+      workouts: workouts.size,
+      rows,
+      resting,
+      up: count('up'),
+      same: count('same'),
+      down: count('down'),
+      records: rows.reduce((n, r) => n + r.records, 0)
+    }
   }
 
   /**
@@ -110,33 +217,37 @@ export class ProgressService {
          JOIN workout_exercises we ON we.exercise_id = e.id JOIN sets s ON s.workout_exercise_id = we.id WHERE e.kind <> 'cardio'`
       )
       .all() as ExerciseRow[]
+    const found = exercises.flatMap((e) => this.recordsOf(e))
+    return found.sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? 1 : -1)).slice(0, Math.max(1, Math.min(50, Math.floor(limit))))
+  }
+
+  /** One exercise's records, oldest first (the rules above). */
+  private recordsOf(e: ExerciseRow): PersonalRecord[] {
+    const summary = toSummary({ ...e, description: null })
     const found: PersonalRecord[] = []
-    for (const e of exercises) {
-      const summary = toSummary({ ...e, description: null })
-      const earlier: CountedSet[] = []
-      for (const session of this.sessions(e.id)) {
-        const point = pointOf(session.workoutId, session.date, session.sets)
-        if (earlier.length > 0) {
-          const earlierTop = maxOf(earlier.flatMap((s) => (s.weight_kg === null ? [] : [s.weight_kg])))
-          const top = point.topWeightKg
-          if (top !== null && earlierTop !== null && top > earlierTop) {
-            found.push({ exercise: summary, workoutId: session.workoutId, date: session.date, type: 'weight', weightKg: top, reps: point.bestReps })
-          } else if (top !== null && point.bestReps !== null) {
-            const before = maxOf(earlier.flatMap((s) => (s.weight_kg !== null && s.weight_kg >= top && s.reps !== null ? [s.reps] : [])))
-            if (before !== null && point.bestReps > before) {
-              found.push({ exercise: summary, workoutId: session.workoutId, date: session.date, type: 'reps', weightKg: top, reps: point.bestReps })
-            }
-          } else if (top === null && point.bestReps !== null) {
-            const before = maxOf(earlier.flatMap((s) => (s.weight_kg === null && s.reps !== null ? [s.reps] : [])))
-            if (before !== null && point.bestReps > before) {
-              found.push({ exercise: summary, workoutId: session.workoutId, date: session.date, type: 'reps', weightKg: null, reps: point.bestReps })
-            }
+    const earlier: CountedSet[] = []
+    for (const session of this.sessions(e.id)) {
+      const point = pointOf(session.workoutId, session.date, session.sets)
+      if (earlier.length > 0) {
+        const earlierTop = maxOf(earlier.flatMap((s) => (s.weight_kg === null ? [] : [s.weight_kg])))
+        const top = point.topWeightKg
+        if (top !== null && earlierTop !== null && top > earlierTop) {
+          found.push({ exercise: summary, workoutId: session.workoutId, date: session.date, type: 'weight', weightKg: top, reps: point.bestReps })
+        } else if (top !== null && point.bestReps !== null) {
+          const before = maxOf(earlier.flatMap((s) => (s.weight_kg !== null && s.weight_kg >= top && s.reps !== null ? [s.reps] : [])))
+          if (before !== null && point.bestReps > before) {
+            found.push({ exercise: summary, workoutId: session.workoutId, date: session.date, type: 'reps', weightKg: top, reps: point.bestReps })
+          }
+        } else if (top === null && point.bestReps !== null) {
+          const before = maxOf(earlier.flatMap((s) => (s.weight_kg === null && s.reps !== null ? [s.reps] : [])))
+          if (before !== null && point.bestReps > before) {
+            found.push({ exercise: summary, workoutId: session.workoutId, date: session.date, type: 'reps', weightKg: null, reps: point.bestReps })
           }
         }
-        earlier.push(...session.sets)
       }
+      earlier.push(...session.sets)
     }
-    return found.sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? 1 : -1)).slice(0, Math.max(1, Math.min(50, Math.floor(limit))))
+    return found
   }
 
   /**
@@ -181,6 +292,20 @@ export class ProgressService {
       )
       .all(machine) as Array<CardioRow & { workout_id: string; date: string }>
     return rows.map((r) => ({ workoutId: r.workout_id, date: r.date, details: toCardio(r) }))
+  }
+
+  private exerciseRow(exerciseId: string): ExerciseRow {
+    const row = this.ctx.db.prepare('SELECT id, name, kind, cardio_machine, muscle_group, archived FROM exercises WHERE id = ?').get(exerciseId) as ExerciseRow | undefined
+    if (!row) throw new DomainError('NOT_FOUND', 'Exercise not found')
+    return row
+  }
+
+  /** The first day of a period ending today; null for everything. */
+  private periodFrom(today: string | undefined, period: ProgressPeriod): string | null {
+    if (!PROGRESS_PERIODS.includes(period)) throw new DomainError('VALIDATION', 'Period: 4w, 3m or all')
+    const days = PERIOD_DAYS[period]
+    if (days === null) return null
+    return addDays(validDate(today), -(days - 1))
   }
 
   /** Counted sets of an exercise per finished workout, oldest first (an exercise done twice in one workout is merged). */

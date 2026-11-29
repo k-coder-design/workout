@@ -1,5 +1,10 @@
 import type {
   AppStatus,
+  BodyDayInput,
+  BodyTypeSummary,
+  MeasurementEntry,
+  MeasurementType,
+  MeasurementTypeInput,
   CardioInput,
   CardioMachine,
   CardioPoint,
@@ -7,6 +12,8 @@ import type {
   PersonalRecord,
   PlanAdherence,
   ProgressExercise,
+  ProgressPeriod,
+  StrengthOverview,
   LastCardio,
   LogCardioInput,
   DayInput,
@@ -95,11 +102,26 @@ export interface ApiContract {
 
   /** Progress (phase 6, W36): exercises with logged sets, the most recently done first. */
   'progress.exercises'(): ProgressExercise[]
-  'progress.exercise'(exerciseId: string): ExerciseProgress
+  /** One exercise's workouts in a period (W39); `today` is needed unless the period is everything. */
+  'progress.exercise'(exerciseId: string, today?: string, period?: ProgressPeriod): ExerciseProgress
+  /** Every exercise at once over a period (W39). */
+  'progress.overview'(today: string, period: ProgressPeriod): StrengthOverview
   'progress.records'(limit?: number): PersonalRecord[]
   /** Plan vs actual over the 28 days up to the phone's local date. */
   'progress.adherence'(today: string): PlanAdherence
   'progress.cardio'(machine: CardioMachine): CardioPoint[]
+
+  /** Body (phase 7, W38): every measurement type in order, hidden ones marked, with first and latest values. */
+  'body.types'(): BodyTypeSummary[]
+  /** One type's values, oldest first. */
+  'body.entries'(typeId: string): MeasurementEntry[]
+  'body.day'(date: string): MeasurementEntry[]
+  /** The values typed for a day: a number sets it, null clears it; returns the day's values. */
+  'body.saveDay'(input: BodyDayInput): MeasurementEntry[]
+  'body.deleteEntry'(id: string): void
+  'body.createType'(input: MeasurementTypeInput): MeasurementType
+  'body.updateType'(id: string, input: MeasurementTypeInput): MeasurementType
+  'body.setTypeArchived'(id: string, archived: boolean): MeasurementType
 
   /** A backup file of everything (W3); `today` is the phone's local date, remembered as the last backup. */
   'backup.create'(today: string): Promise<Uint8Array>
@@ -127,9 +149,13 @@ const READ_METHODS: readonly ApiMethod[] = [
   'cardio.last',
   'progress.exercises',
   'progress.exercise',
+  'progress.overview',
   'progress.records',
   'progress.adherence',
-  'progress.cardio'
+  'progress.cardio',
+  'body.types',
+  'body.entries',
+  'body.day'
 ]
 
 /** Methods that change data: the Worker saves the database after each of them. */
@@ -171,6 +197,11 @@ export const WRITE_METHODS: ReadonlySet<ApiMethod> = new Set<ApiMethod>([
   'cardio.addToWorkout',
   'cardio.save',
   'cardio.clear',
+  'body.saveDay',
+  'body.deleteEntry',
+  'body.createType',
+  'body.updateType',
+  'body.setTypeArchived',
   'backup.create',
   'backup.restore'
 ])

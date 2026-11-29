@@ -1,4 +1,4 @@
-import type { CardioDetails, CardioMachine, ExerciseKind, ExerciseSummary, MuscleGroup, Targets, WorkoutSummary } from '../../shared/types'
+import type { CardioDetails, CardioMachine, ExerciseKind, ExerciseSummary, LeadChange, MuscleGroup, ProgressPeriod, ProgressPoint, Targets, WorkoutSummary } from '../../shared/types'
 
 export const KIND_LABELS: Record<ExerciseKind, string> = {
   weight: 'Weight',
@@ -224,3 +224,25 @@ export const daysBetween = (from: string, to: string): number => epochDay(to) - 
 
 /** "+5 kg", "−2.5 kg", "±0 kg" for a change shown by `show`. */
 export const signed = (delta: number, show: (v: number) => string): string => (delta > 0 ? `+${show(delta)}` : delta < 0 ? `−${show(-delta)}` : `±${show(0)}`)
+
+/** "4 wk", "3 mo", "All" (W39). */
+export const PERIOD_SHORT: Record<ProgressPeriod, string> = { '4w': '4 wk', '3m': '3 mo', all: 'All' }
+/** "the last 4 weeks", "the last 3 months", "all time". */
+export const PERIOD_LONG: Record<ProgressPeriod, string> = { '4w': 'the last 4 weeks', '3m': 'the last 3 months', all: 'all time' }
+
+/** The best set as it's said (W39): "52.5 kg × 9", "+10 kg × 8" (bodyweight), "8 reps", or the longest time. */
+export function bestSet(p: ProgressPoint, kind: ExerciseKind, short = false): string {
+  if (kind === 'timed') return p.longestS === null ? '—' : clock(p.longestS)
+  if (p.topWeightKg === null) return p.bestReps === null ? '—' : plural(p.bestReps, 'rep')
+  const weight = `${kind === 'bodyweight' ? '+' : ''}${kg(p.topWeightKg)}${short ? '' : ' kg'}`
+  return p.bestReps === null ? `${weight}${short ? ' kg' : ''}` : `${weight} × ${p.bestReps}`
+}
+
+/** "↑ +2.5 kg", "↓ −1 rep", "→ same", "↑ +15 s". */
+export function changeLabel(change: LeadChange): string {
+  const arrow = change.direction === 'up' ? '↑' : change.direction === 'down' ? '↓' : '→'
+  if (change.weightKg !== null) return `${arrow} ${signed(change.weightKg, (v) => `${kg(v)} kg`)}`
+  if (change.reps !== null) return `${arrow} ${signed(change.reps, (v) => plural(v, 'rep'))}`
+  if (change.seconds !== null) return `${arrow} ${signed(change.seconds, (v) => (v >= 60 ? clock(v) : `${v} s`))}`
+  return `${arrow} same`
+}

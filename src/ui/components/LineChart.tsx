@@ -7,12 +7,30 @@ const PAD_TOP = 12
 const PAD_BOTTOM = 12
 
 /**
- * One series over the latest workouts (phase 6): a 2 px line with 8 px markers, evenly spaced by workout, faint
+ * One series over the latest workouts (phase 6): a 2 px line with 8 px markers (stars for records, W39), evenly spaced by workout, faint
  * lines at the lowest and highest value. Touching or hovering picks the nearest workout (`onPick`), so the screen
  * can show its number; the picked one gets a guide line and a bigger marker. Colours come from the text tokens,
  * so it reads on the gradient block and in Lines alike.
  */
-export function LineChart({ values, picked, onPick, label }: { values: number[]; picked: number | null; onPick: (index: number | null) => void; label: string }) {
+/** A five-pointed star centred on 0,0, about 14 px across: a record (W39). */
+const STAR = 'M0 -7.2L2 -2.6L7 -2.2L3.2 1.1L4.3 6L0 3.4L-4.3 6L-3.2 1.1L-7 -2.2L-2 -2.6Z'
+/** Above this many points only the touched, the latest and the starred ones get a marker. */
+const ALL_MARKERS = 24
+
+export function LineChart({
+  values,
+  picked,
+  onPick,
+  label,
+  marked
+}: {
+  values: number[]
+  picked: number | null
+  onPick: (index: number | null) => void
+  label: string
+  /** Points drawn as stars (records). */
+  marked?: boolean[]
+}) {
   const svg = useRef<SVGSVGElement>(null)
   if (values.length === 0) return null
   const min = Math.min(...values)
@@ -49,9 +67,13 @@ export function LineChart({ values, picked, onPick, label }: { values: number[];
       )}
       {picked !== null && <line className="guide" x1={x(shown)} x2={x(shown)} y1={0} y2={H} />}
       {values.length > 1 && <polyline className="series" points={values.map((v, i) => `${x(i)},${y(v)}`).join(' ')} />}
-      {values.map((v, i) => (
-        <circle key={i} className={`marker ${i === shown ? 'on' : ''}`} cx={x(i)} cy={y(v)} r={i === shown ? 6 : 4} />
-      ))}
+      {values.map((v, i) =>
+        marked?.[i] ? (
+          <path key={i} className={`marker star ${i === shown ? 'on' : ''}`} d={STAR} transform={`translate(${x(i)} ${y(v)}) scale(${i === shown ? 1.25 : 1})`} />
+        ) : values.length <= ALL_MARKERS || i === shown ? (
+          <circle key={i} className={`marker ${i === shown ? 'on' : ''}`} cx={x(i)} cy={y(v)} r={i === shown ? 6 : 4} />
+        ) : null
+      )}
     </svg>
   )
 }

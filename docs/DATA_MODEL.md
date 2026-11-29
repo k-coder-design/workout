@@ -1,6 +1,6 @@
 # Data model
 
-**Status: approved 28.11.2026 (phase 0).** The tables below are built in phase 2 (library and plans — built, migration 2), phase 3 (workouts — built, migration 3), phase 4 (cardio — built, migration 4) and phase 7 (body).
+**Status: approved 28.11.2026 (phase 0).** The tables below are built in phase 2 (library and plans — built, migration 2), phase 3 (workouts — built, migration 3), phase 4 (cardio — built, migration 4) and phase 7 (body — built, migration 5).
 
 Storage (W5): one SQLite database, kept in memory in a Web Worker and written after every change to one of two save files on the phone in turn (`src/core/storage/saves.ts`); each save is read back before the next goes to the other file, and only the Worker holding the save lock writes (W37). Not encrypted (W3).
 
@@ -8,7 +8,7 @@ Storage (W5): one SQLite database, kept in memory in a Web Worker and written af
 
 - Ids are random UUIDs (`TEXT`).
 - **Dates** of workouts and measurements are local calendar dates `YYYY-MM-DD` — "the day I trained", not a moment. **Moments** (`created_at`, `started_at`…) are ISO 8601 UTC.
-- **Units**: weight in kilograms (`REAL`, steps of 0.25 allowed), distance in metres (`INTEGER`), time in seconds (`INTEGER`), speed in km/h, measurements in centimetres. The screens show kg, km, min:sec and cm.
+- **Units**: weight in kilograms (`REAL`, steps of 0.25 allowed), distance in metres (`INTEGER`), time in seconds (`INTEGER`), speed in km/h, measurements in centimetres (or kg or % for a measurement type in those units). The screens show kg, km, min:sec and cm.
 - Booleans are `INTEGER` 0/1. Text fields are trimmed; empty text is stored as `NULL`.
 - Lists keep their order in a `position` column (0, 1, 2…).
 
@@ -196,17 +196,17 @@ Rules (W32): each machine has one library exercise, the oldest non-archived `car
 | avg_heart_rate | INTEGER | Optional, from the machine or a watch. |
 | calories | INTEGER | Optional, as shown by the machine. |
 
-## Body (phase 7)
+## Body (phase 7, migration 5, W38)
 
 ### `measurement_types`
 
 | Column | Type | Notes |
 | --- | --- | --- |
-| id | TEXT PK | |
-| name | TEXT NOT NULL | Seeded: Body weight (kg), Waist, Hips, Chest, Thigh, Arm (cm). You can add, rename, reorder and hide. |
-| unit | TEXT NOT NULL | `kg` or `cm`. |
-| position | INTEGER NOT NULL | |
-| archived | INTEGER NOT NULL DEFAULT 0 | |
+| id | TEXT PK | Seeded with fixed ids: `body-weight`, `waist`, `hips`, `chest`, `thigh`, `arm`; new types get random ids. |
+| name | TEXT NOT NULL | Seeded: Body weight (kg), Waist, Hips, Chest, Thigh, Arm (cm). You can add, rename and hide; names are unique (case and ё ignored). At most 30 types. |
+| unit | TEXT NOT NULL | `kg`, `cm` or `%`; changes only while the type has no values. |
+| position | INTEGER NOT NULL | Seeded 1–6; new types go last. Reordering is not offered yet. |
+| archived | INTEGER NOT NULL DEFAULT 0 | Hidden from the list and the day form; values are kept. |
 
 ### `measurements`
 
@@ -214,15 +214,15 @@ Rules (W32): each machine has one library exercise, the oldest non-archived `car
 | --- | --- | --- |
 | id | TEXT PK | |
 | type_id | TEXT NOT NULL → measurement_types ON DELETE CASCADE | |
-| date | TEXT NOT NULL | Local date; one value per type per day (a unique index; a second entry replaces it). |
-| value | REAL NOT NULL | |
-| note | TEXT | |
+| date | TEXT NOT NULL | Local date; one value per type per day (unique index `measurements_type_date`; saving the day again replaces it). |
+| value | REAL NOT NULL | Above 0, at most 400 kg, 300 cm or 100 %; rounded to 0.01. |
+| note | TEXT | Not used by the screens yet. |
 
 ## Settings
 
 `settings(key TEXT PK, value TEXT)`: `first_opened_on`, `last_backup_on` (the day of the last saved backup); later the reminder. No theme: the app is dark only (W19); the `theme` key written by phase 0 is ignored.
 
-## Analytics (phase 6, W36) — computed, never stored
+## Analytics (phase 6, W36, W39) — computed, never stored
 
 Only **counted** sets of **finished** workouts take part; uncounted sets (warm-ups) and workouts in progress are left out. An exercise done twice in one workout counts as one workout.
 
@@ -233,12 +233,15 @@ Only **counted** sets of **finished** workouts take part; uncounted sets (warm-u
 | Volume | Σ weight × reps over counted sets with both. |
 | Best reps | Most reps at the workout's top weight; with no weight, most reps in a set. |
 | Bodyweight / timed | Best and total reps; longest and total time; added weight when there is one. |
-| Personal records | A top weight heavier than every earlier workout's, or more reps than ever at a weight lifted before (or heavier); for sets without weight, more reps than ever. A first workout sets none. Listed newest first. |
+| Personal records | Marked ★ in the Strength overview, chart and table (W39). A top weight heavier than every earlier workout's, or more reps than ever at a weight lifted before (or heavier); for sets without weight, more reps than ever. A first workout sets none. Listed newest first. |
 | Plan vs actual | Over the 28 days up to today, in finished workouts of a plan day: planned sets (snapshot) and sets done towards them (each exercise up to its planned sets, warm-ups included); skipped exercises; exercises added (not swaps). |
+| Best set (W39) | The lead number: top weight with its reps (reps alone without weight; the longest set for timed exercises). |
+| Change (W39) | One workout against an earlier one: a different top weight decides (± kg), else the reps at it (± reps); time for timed. Up, same or down. |
+| Period (W39) | 4 weeks (28 days), 3 months (91 days) or everything, up to today. The period's change runs from the last workout before it (everything: the first ever), else the first in it; a single workout ever has none. |
 | Treadmill | Distance, time, average speed, incline. |
 | Bike / elliptical | Distance, time, average speed, level. |
 | Stairs | Floors, time, level, steps. |
-| Body (phase 7) | Each measurement over time; change over 4 weeks and since the first entry. |
+| Body (phase 7) | Each measurement over time: the chart of the last 12 entries with the change across it, and the change since the first entry in the list. |
 
 ## Your notes in this model
 

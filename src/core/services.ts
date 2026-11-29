@@ -1,5 +1,6 @@
 import type { ApiHandlers } from '../shared/api'
 import type { AppStatus } from '../shared/types'
+import { BodyService } from './domain/body'
 import { CardioService } from './domain/cardio'
 import type { Context } from './domain/context'
 import { ExerciseService } from './domain/exercises'
@@ -27,6 +28,7 @@ export function createHandlers(ctx: Context, app: AppControl): ApiHandlers {
   const workouts = new WorkoutService(ctx)
   const cardio = new CardioService(ctx)
   const progress = new ProgressService(ctx)
+  const body = new BodyService(ctx)
   return {
     'app.status': () => app.status(),
     'settings.get': () => settings.get(),
@@ -84,10 +86,20 @@ export function createHandlers(ctx: Context, app: AppControl): ApiHandlers {
     'cardio.last': (machine) => cardio.last(machine),
 
     'progress.exercises': () => progress.exercises(),
-    'progress.exercise': (id) => progress.exercise(id),
+    'progress.exercise': (id, today, period) => progress.exercise(id, today, period),
+    'progress.overview': (today, period) => progress.overview(today, period),
     'progress.records': (limit) => progress.records(limit),
     'progress.adherence': (today) => progress.adherence(today),
     'progress.cardio': (machine) => progress.cardio(machine),
+
+    'body.types': () => body.types(),
+    'body.entries': (typeId) => body.entries(typeId),
+    'body.day': (date) => body.day(date),
+    'body.saveDay': (input) => body.saveDay(input),
+    'body.deleteEntry': (id) => body.deleteEntry(id),
+    'body.createType': (input) => body.createType(input),
+    'body.updateType': (id, input) => body.updateType(id, input),
+    'body.setTypeArchived': (id, archived) => body.setTypeArchived(id, archived),
 
     'backup.create': (today) => (app.backup ? app.backup(today) : unavailable()),
     'backup.restore': (bytes) => (app.restore ? app.restore(bytes) : unavailable())
